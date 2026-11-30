@@ -830,7 +830,7 @@ impl SharkToolsApp {
             }
 
             ui.add_space(CARD_GAP - 6.0);
-            widgets::panel(ui, vec2(width, 262.0), theme::BORDE, |ui| {
+            widgets::panel(ui, vec2(width, 278.0), theme::BORDE, |ui| {
                 ui.label(heading(tr("Acerca de", "About")));
                 ui.add_space(4.0);
                 ui.label(format!("SharkTools {} · © 2026 KyoSumiVT", self.library.own_version()));
@@ -844,18 +844,20 @@ impl SharkToolsApp {
                     .wrap(),
                 );
                 ui.add_space(8.0);
-                let who = tr("Quién hace esto", "Who makes this");
+                let who = tr("¿Quién es KyoSumi?", "Who is KyoSumi?");
                 ui.label(RichText::new(who).font(theme::bold(theme::TAM_TEXTO)).color(theme::TEXTO));
                 ui.add(
                     egui::Label::new(tr(
-                        "Soy KyoSumiVT: ideo, diseño y pruebo SharkTools y sus aplicaciones. No soy desarrolladora: todo \
-                         está hecho con inteligencia artificial, con la ayuda de Zoe (Claude, de Anthropic). Las ideas, \
-                         las decisiones y las pruebas son mías. El código es abierto: puedes revisarlo y, si algo falla, \
-                         contármelo en GitHub.",
-                        "I am KyoSumiVT: I come up with, design and test SharkTools and its applications. I am not a \
-                         developer: everything is made with artificial intelligence, with the help of Zoe (Claude, by \
-                         Anthropic). The ideas, the decisions and the testing are mine. The code is open: you can read \
-                         it and, if something fails, tell me on GitHub.",
+                        "Soy Kyo Sumi, VTuber (KyoSumiVT en Twitch, Kick, YouTube y TikTok) y creadora de SharkTools, \
+                         una suite de apps pensadas para hacerle la vida más fácil a quien crea contenido. No soy \
+                         desarrolladora: las ideo, las diseño y las pruebo, y están hechas con inteligencia artificial, \
+                         con la ayuda de Zoe (Claude, de Anthropic). Puedes bajar cada app por separado o la suite \
+                         completa. ¡Gracias por estar aquí!",
+                        "I am Kyo Sumi, a VTuber (KyoSumiVT on Twitch, Kick, YouTube and TikTok) and the creator of \
+                         SharkTools, a suite of apps made to make life easier for people who create content. I am not \
+                         a developer: I come up with them, design them and test them, and they are made with \
+                         artificial intelligence, with the help of Zoe (Claude, by Anthropic). You can get each app \
+                         on its own or the whole suite. Thank you for being here!",
                     ))
                     .wrap(),
                 );

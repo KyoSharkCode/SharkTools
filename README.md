@@ -42,12 +42,22 @@ Windows 10 u 11 de 64 bits. Descarga `SharkTools-X.Y.Z-Setup.exe` y ejecútalo; 
 permisos de administrador. Si Windows avisa («Windows protegió tu PC»), pulsa
 **Más información → Ejecutar de todas formas**: aún no tiene firma digital.
 
-## Quién hace esto
+## ¿Quién es KyoSumi?
 
-Soy KyoSumiVT: ideo, diseño y pruebo SharkTools y sus aplicaciones. No soy desarrolladora:
-todo está hecho con inteligencia artificial, con la ayuda de Zoe (Claude, de Anthropic). Las
-ideas, las decisiones y las pruebas son mías. El código es abierto: puedes revisarlo y, si
-algo falla, contármelo en un *issue*.
+Soy Kyo Sumi, una tiburoncita VTuber 🦈 que hace directos en Twitch y Kick como KyoSumiVT,
+además de videos para YouTube y TikTok. En mis streams hay de todo: League of Legends,
+Zenless Zone Zero, partidas multijugador con la comunidad y los lanzamientos del momento.
+
+Fuera de cámara creo videojuegos y herramientas. Casi todas mis apps nacieron de algo que yo
+misma necesitaba como creadora de contenido y que no encontraba como quería, así que me puse
+a hacerlas. No soy desarrolladora: las ideo, las diseño y las pruebo, y están hechas con
+inteligencia artificial, con la ayuda de Zoe (Claude, de Anthropic). Así nació SharkTools,
+una familia de apps creadas con cariño para que crear sea más fácil, más rápido y más
+divertido.
+
+Cada app se puede descargar por separado o todas juntas en la suite SharkTools. El código es
+abierto: puedes revisarlo y, si algo falla, contármelo en un *issue*. Si quieres saludarme,
+me encuentras en directo como KyoSumiVT. ¡Bienvenid@ a la manada! 💙
 
 ## Apoyar el proyecto
 
