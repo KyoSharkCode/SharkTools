@@ -4,7 +4,8 @@ La biblioteca de las aplicaciones Shark para Windows: desde una sola ventana se 
 se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita en Rust
 (sin navegador embebido: se compila a un único `SharkTools.exe`).
 
-**[Descargar SharkTools](https://github.com/KyoSharkCode/SharkTools/releases/latest)** ·
+**[Descargar SharkTools](https://kyosharkcode.github.io/SharkTools/)** ·
+[Todas las versiones](https://github.com/KyoSharkCode/SharkTools/releases) ·
 [Reportar un error o proponer una idea](https://github.com/KyoSharkCode/SharkTools/issues)
 
 ## Aplicaciones
@@ -128,6 +129,7 @@ cargo run
   su `Theme.qml`).
 - `SHARKTOOLS_SERVIDOR=http://…` hace que SharkTools pregunte a otro servidor que responda
   como GitHub, para probar versiones sin publicarlas.
+- La página de descarga está en `web/` y se publica sola en GitHub Pages al cambiarla en `main`.
 - El icono se genera con `python3 tools/icono/generar_icono.py` (necesita Pillow).
 
 ### Publicar una versión
