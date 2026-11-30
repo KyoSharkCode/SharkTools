@@ -26,7 +26,8 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 - **Actualizaciones.** Las busca al abrirse y cada 6 horas y, si quieres, las instala
   sola (una aplicación abierta se deja para cuando la cierres). Avisa con una
   notificación de Windows.
-- **Opciones al instalar.** Antes de instalar se elige qué más traer: el acceso directo
+- **Opciones al instalar.** Antes de instalar se elige si es solo para ti o para todos
+  los usuarios del equipo y qué más traer: el acceso directo
   del escritorio o las descargas pesadas que la aplicación pediría después, como el
   motor de subtítulos de SharkCut. Lo que no se descargue entonces queda en «Componentes».
 - **Segundo plano, si quieres.** Al cerrar la ventana se queda en el área de notificaciones

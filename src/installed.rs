@@ -15,6 +15,9 @@ pub struct Installed {
     pub location: PathBuf,
     /// The uninstaller program, when the record names one.
     pub uninstaller: Option<PathBuf>,
+    /// Installed for every user of the computer: changing it needs the
+    /// permission of an administrator every time.
+    pub all_users: bool,
 }
 
 /// The program between the quotes of an uninstall command (`"C:\...\unins000.exe"`).
@@ -49,6 +52,7 @@ mod imp {
                 version: text("DisplayVersion").unwrap_or_default(),
                 location: PathBuf::from(location),
                 uninstaller: text("UninstallString").as_deref().and_then(uninstaller_path),
+                all_users: root == HKEY_LOCAL_MACHINE,
             });
         }
         None
@@ -79,10 +83,13 @@ mod imp {
         let text = std::fs::read_to_string(file).ok()?;
         text.lines().find_map(|line| {
             let (id, version) = line.split_once('=')?;
+            // `versión;todos` stands for an installation for every user.
+            let (version, scope) = version.split_once(';').unwrap_or((version, ""));
             (id.trim() == installer_id).then(|| Installed {
                 version: version.trim().to_string(),
                 location: PathBuf::from("/opt").join(installer_id),
                 uninstaller: None,
+                all_users: scope.trim() == "todos",
             })
         })
     }
@@ -119,21 +126,32 @@ pub const INSTALL_ARGS: [&str; 4] = ["/SP-", "/SILENT", "/NOCANCEL", "/NORESTART
 /// Arguments for an Inno Setup uninstaller: no questions.
 pub const UNINSTALL_ARGS: [&str; 2] = ["/SILENT", "/NORESTART"];
 
-/// The argument that tells an installer exactly which of its tasks to do.
-pub fn tasks_arg(tasks: &[String]) -> String {
-    format!("/TASKS={}", tasks.join(","))
+/// The arguments that carry the choices of a first installation to the
+/// installer, so it has nothing to ask: exactly which of its tasks to do, and
+/// whether to install for this user or for everybody. A choice left as `None`
+/// is the installer's to make (an update keeps what was chosen the first time).
+pub fn choice_args(tasks: Option<&[String]>, all_users: Option<bool>) -> Vec<String> {
+    let mut args = Vec::new();
+    if let Some(tasks) = tasks {
+        args.push(format!("/TASKS={}", tasks.join(",")));
+    }
+    match all_users {
+        Some(true) => args.push("/ALLUSERS".into()),
+        Some(false) => args.push("/CURRENTUSER".into()),
+        None => {}
+    }
+    args
 }
 
-/// Runs an installer and waits for it to finish. With `tasks`, exactly those
-/// choices of the installer are made; without, the installer keeps the ones of
-/// the previous installation (what an update wants).
-pub fn run_installer(installer: &Path, tasks: Option<&[String]>) -> Result<(), String> {
+/// Runs an installer and waits for it to finish, with the choices of
+/// [`choice_args`].
+pub fn run_installer(installer: &Path, tasks: Option<&[String]>, all_users: Option<bool>) -> Result<(), String> {
     if !cfg!(windows) {
         return Err(tr("Las aplicaciones solo se pueden instalar en Windows.", "Applications can only be installed on Windows.").into());
     }
     let status = std::process::Command::new(installer)
         .args(INSTALL_ARGS)
-        .args(tasks.map(tasks_arg))
+        .args(choice_args(tasks, all_users))
         .status()
         .map_err(|error| trf("No se pudo abrir el instalador: {}", "Could not start the installer: {}", &[&error.to_string()]))?;
     if status.success() {
@@ -199,6 +217,14 @@ mod tests {
         );
         assert_eq!(uninstaller_path(r"C:\x\unins000.exe"), Some(PathBuf::from(r"C:\x\unins000.exe")));
         assert_eq!(uninstaller_path("  "), None);
+    }
+
+    #[test]
+    fn the_choices_of_an_installation_become_arguments() {
+        let tasks = vec!["escritorio".to_string(), "otra".to_string()];
+        assert_eq!(choice_args(Some(&tasks), Some(false)), ["/TASKS=escritorio,otra", "/CURRENTUSER"]);
+        assert_eq!(choice_args(Some(&[]), Some(true)), ["/TASKS=", "/ALLUSERS"]);
+        assert!(choice_args(None, None).is_empty(), "an update leaves everything as it was");
     }
 
     #[test]

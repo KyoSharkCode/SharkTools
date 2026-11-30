@@ -53,6 +53,9 @@ pub struct InstallChoices {
     pub tasks: Option<Vec<String>>,
     /// Identifiers of the optional downloads to fetch once installed.
     pub extras: Vec<String>,
+    /// For every user of the computer or only for this one; `None` leaves it
+    /// to the installer (an update keeps how it was installed).
+    pub all_users: Option<bool>,
 }
 
 #[derive(Clone, Debug)]
@@ -444,7 +447,7 @@ impl Library {
         let library = self.clone();
         let id = id.to_string();
         std::thread::spawn(move || {
-            let result = library.install_blocking(&id, &cancel, choices.tasks.as_deref());
+            let result = library.install_blocking(&id, &cancel, &choices);
             let installed = result.is_ok();
             library.finish(&id, result);
             if installed {
@@ -479,7 +482,7 @@ impl Library {
     }
 
     /// The whole installation, waiting for each step. Public so it can be tested.
-    pub fn install_blocking(&self, id: &str, cancel: &AtomicBool, tasks: Option<&[String]>) -> Result<(), String> {
+    pub fn install_blocking(&self, id: &str, cancel: &AtomicBool, choices: &InstallChoices) -> Result<(), String> {
         let app = self.lock().app(id).cloned().ok_or_else(|| tr("Esa aplicación ya no está en la biblioteca.", "That application is no longer in the library.").to_string())?;
         // Never looked up (offline at the start, or installing straight away).
         let release = match app.latest.clone() {
@@ -527,7 +530,7 @@ impl Library {
         }
 
         self.update_app(id, |app| app.activity = Activity::Installing);
-        installed::run_installer(&file, tasks)?;
+        installed::run_installer(&file, choices.tasks.as_deref(), choices.all_users)?;
         let _ = std::fs::remove_file(&file);
         match installed::find(&app.entry.installer_id) {
             Some(_) => Ok(()),
@@ -537,18 +540,22 @@ impl Library {
 
     /// Installs every update waiting, one after another, and returns what was
     /// updated. An application that is open is left for another time: its
-    /// installer would close it.
+    /// installer would close it. One installed for every user is left for the
+    /// user to update: Windows would ask for an administrator out of nowhere.
     pub fn auto_update(&self) -> Vec<Found> {
         let waiting: Vec<AppState> =
             self.lock().apps.iter().filter(|app| app.status() == Status::UpdateAvailable && !app.busy()).cloned().collect();
         let mut updated = Vec::new();
         for app in waiting {
             let id = &app.entry.id;
+            if app.installed.as_ref().is_some_and(|installed| installed.all_users) {
+                continue;
+            }
             if app.executable().is_some_and(|exe| installed::is_running(&exe)) {
                 continue;
             }
             let Some(cancel) = self.begin(id, Activity::Downloading { received: 0, total: 0 }) else { continue };
-            let result = self.install_blocking(id, &cancel, None);
+            let result = self.install_blocking(id, &cancel, &InstallChoices::default());
             if result.is_ok() {
                 let version = app.latest.as_ref().map(|release| release.version.clone()).unwrap_or_default();
                 updated.push(Found { name: app.entry.name.clone(), version });

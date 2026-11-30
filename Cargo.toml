@@ -1,6 +1,6 @@
 [package]
 name = "sharktools"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Biblioteca de las aplicaciones Shark: instalarlas, abrirlas y mantenerlas al día"
 license = "GPL-3.0-only"

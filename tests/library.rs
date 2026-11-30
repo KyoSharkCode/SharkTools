@@ -221,7 +221,7 @@ fn installing_downloads_and_checks_the_installer_first() {
     let cancel = AtomicBool::new(false);
 
     // Without a search first, installing looks the version up by itself.
-    let result = library.install_blocking("sharkcut", &cancel, None);
+    let result = library.install_blocking("sharkcut", &cancel, &Default::default());
     let downloaded = fixture.cache.join("descargas").join("SharkCut-0.1.9-Setup.exe");
     assert_eq!(std::fs::read(&downloaded).unwrap(), installer, "the verified installer is on disk");
     if cfg!(windows) {
@@ -233,11 +233,11 @@ fn installing_downloads_and_checks_the_installer_first() {
     assert_eq!(library.snapshot().app("sharkcut").unwrap().latest.as_ref().unwrap().version, "0.1.9");
 
     // An application without versions, and a release whose installer was tampered with.
-    assert!(library.install_blocking("sharkpaint", &cancel, None).unwrap_err().contains("todavía no tiene ninguna versión"));
+    assert!(library.install_blocking("sharkpaint", &cancel, &Default::default()).unwrap_err().contains("todavía no tiene ninguna versión"));
     let body = release(&fixture.server, "SharkPaint", "0.1.6", b"original", &sha256(b"original"));
     fixture.route("/repos/KyoSharkCode/SharkPaint/releases/latest", 200, body);
     fixture.route("/descargas/SharkPaint-0.1.6-Setup.exe", 200, b"cambiado".to_vec());
-    assert!(library.install_blocking("sharkpaint", &cancel, None).unwrap_err().contains("huella no coincide"));
+    assert!(library.install_blocking("sharkpaint", &cancel, &Default::default()).unwrap_err().contains("huella no coincide"));
     assert!(!fixture.cache.join("descargas").join("SharkPaint-0.1.6-Setup.exe").exists());
 }
 

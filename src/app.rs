@@ -26,6 +26,8 @@ const CARD_MIN_WIDTH: f32 = 360.0;
 const CARD_GAP: f32 = 8.0;
 /// Height of the row of buttons at the bottom of a card.
 const ACTIONS_HEIGHT: f32 = 32.0;
+/// Key, among the choices of the installation dialog, of "for every user".
+const ALL_USERS: &str = "todos";
 /// Where to support the project.
 const KOFI: &str = "https://ko-fi.com/kyosumi";
 
@@ -801,8 +803,8 @@ impl SharkToolsApp {
                     ui,
                     tr("Actualizar las aplicaciones automáticamente", "Update the applications automatically"),
                     tr(
-                        "Instala las versiones nuevas al encontrarlas. Una aplicación abierta se deja para cuando la cierres.",
-                        "Installs new versions as they are found. An open application is left for when you close it.",
+                        "Instala las versiones nuevas al encontrarlas. Las abiertas esperan a que las cierres; las instaladas para todos los usuarios, a que lo pidas.",
+                        "Installs new versions as they are found. Open ones wait until you close them; those installed for every user, until you ask.",
                     ),
                     &mut settings.auto_update,
                     settings.auto_check,
@@ -884,15 +886,11 @@ impl SharkToolsApp {
     // ---- Dialogs ----
 
     fn open_install_dialog(&mut self, app: &AppState) {
-        // Nothing to choose: install straight away.
-        if app.entry.tasks.is_empty() && app.entry.extras.is_empty() {
-            self.library.install(&app.entry.id, InstallChoices::default());
-            return;
-        }
         self.picks.clear();
         for task in &app.entry.tasks {
             self.picks.insert(format!("tarea:{}", task.id), task.checked);
         }
+        self.picks.insert(ALL_USERS.to_string(), false);
         for (extra, state) in app.entry.extras.iter().zip(&app.extras) {
             self.picks.insert(format!("extra:{}", extra.id), extra.checked && !state.present);
         }
@@ -931,6 +929,17 @@ impl SharkToolsApp {
             let on = self.picks.entry(format!("tarea:{}", task.id)).or_default();
             Self::option_row(ui, on, true, task.label(), "");
         }
+        let everyone = self.picks.entry(ALL_USERS.to_string()).or_default();
+        Self::option_row(
+            ui,
+            everyone,
+            true,
+            tr("Instalar para todos los usuarios del equipo", "Install for every user of this computer"),
+            tr(
+                "Pide permiso de administrador ahora y en cada actualización, que entonces no se instala sola. Sin esto, se instala solo para ti.",
+                "Asks for an administrator now and on every update, which then does not install by itself. Without this, it is installed only for you.",
+            ),
+        );
         if !app.entry.extras.is_empty() {
             ui.add_space(2.0);
             let title = tr("DESCARGAS OPCIONALES", "OPTIONAL DOWNLOADS");
@@ -961,7 +970,8 @@ impl SharkToolsApp {
                 let picked = |key: String| self.picks.get(&key).copied().unwrap_or(false);
                 let tasks = app.entry.tasks.iter().filter(|t| picked(format!("tarea:{}", t.id))).map(|t| t.id.clone());
                 let extras = app.entry.extras.iter().filter(|e| picked(format!("extra:{}", e.id))).map(|e| e.id.clone());
-                let choices = InstallChoices { tasks: Some(tasks.collect()), extras: extras.collect() };
+                let all_users = Some(picked(ALL_USERS.to_string()));
+                let choices = InstallChoices { tasks: Some(tasks.collect()), extras: extras.collect(), all_users };
                 self.library.install(&app.entry.id, choices);
                 *close = true;
             }
