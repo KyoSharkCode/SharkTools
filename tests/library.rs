@@ -91,7 +91,7 @@ impl Fixture {
 
     fn library(&self, own_version: &str) -> Library {
         let wakes = self.wakes.clone();
-        Library::with_version(Endpoints::single_server(&self.server), Some(self.cache.clone()), own_version, move || {
+        Library::with_version(Endpoints::single_server(&self.server), Some(self.cache.clone()), Some(self.cache.join("datos")), own_version, move || {
             wakes.fetch_add(1, Ordering::Relaxed);
         })
     }
@@ -221,7 +221,7 @@ fn installing_downloads_and_checks_the_installer_first() {
     let cancel = AtomicBool::new(false);
 
     // Without a search first, installing looks the version up by itself.
-    let result = library.install_blocking("sharkcut", &cancel);
+    let result = library.install_blocking("sharkcut", &cancel, None);
     let downloaded = fixture.cache.join("descargas").join("SharkCut-0.1.9-Setup.exe");
     assert_eq!(std::fs::read(&downloaded).unwrap(), installer, "the verified installer is on disk");
     if cfg!(windows) {
@@ -233,11 +233,11 @@ fn installing_downloads_and_checks_the_installer_first() {
     assert_eq!(library.snapshot().app("sharkcut").unwrap().latest.as_ref().unwrap().version, "0.1.9");
 
     // An application without versions, and a release whose installer was tampered with.
-    assert!(library.install_blocking("sharkpaint", &cancel).unwrap_err().contains("todavía no tiene ninguna versión"));
+    assert!(library.install_blocking("sharkpaint", &cancel, None).unwrap_err().contains("todavía no tiene ninguna versión"));
     let body = release(&fixture.server, "SharkPaint", "0.1.6", b"original", &sha256(b"original"));
     fixture.route("/repos/KyoSharkCode/SharkPaint/releases/latest", 200, body);
     fixture.route("/descargas/SharkPaint-0.1.6-Setup.exe", 200, b"cambiado".to_vec());
-    assert!(library.install_blocking("sharkpaint", &cancel).unwrap_err().contains("huella no coincide"));
+    assert!(library.install_blocking("sharkpaint", &cancel, None).unwrap_err().contains("huella no coincide"));
     assert!(!fixture.cache.join("descargas").join("SharkPaint-0.1.6-Setup.exe").exists());
 }
 
@@ -246,7 +246,7 @@ fn the_interface_sees_an_installation_start_and_end() {
     let fixture = Fixture::new("hilos");
     fixture.publish("SharkCut", "0.1.9", &vec![1u8; 50_000]);
     let library = fixture.library("0.1.0");
-    library.install("sharkcut");
+    library.install("sharkcut", Default::default());
     assert!(library.snapshot().app("sharkcut").unwrap().busy());
     for _ in 0..200 {
         if !library.snapshot().app("sharkcut").unwrap().busy() {
@@ -279,4 +279,58 @@ fn its_own_update_is_downloaded_before_it_can_start() {
     assert_eq!(own.ready, Some(fixture.cache.join("descargas").join("SharkTools-0.2.0-Setup.exe")));
     assert_eq!(own.downloading, None);
     assert_eq!(own.error, None);
+}
+
+#[test]
+fn optional_downloads_go_where_the_application_reads_them() {
+    let fixture = Fixture::new("extras");
+    let model = vec![3u8; 120_000];
+    // The catalogue of the repository announces a small "engine" served from here.
+    let catalogue = format!(
+        r#"{{"version":1,"apps":[{{"id":"sharkcut","nombre":"SharkCut","repo":"SharkCut",
+        "id_instalador":"{{8C1F3A52-6B7E-4E44-9B1E-5A2C7D3F9E10}}","ejecutable":"bin\\SharkCut.exe",
+        "extras":[{{"id":"motor","nombre":"Motor","url":"https://github.com/KyoSharkCode/x/motor.bin",
+        "tamano":{},"sha256":"{}","destino":"SharkCut\\modelos\\motor.bin"}}]}}]}}"#,
+        model.len(),
+        sha256(&model)
+    );
+    // The test server stands in for GitHub: same path, other host.
+    let catalogue = catalogue.replace("https://github.com/KyoSharkCode/x", &format!("{}/x", fixture.server));
+    assert!(sharktools::catalog::parse(&catalogue).is_err(), "only known sources are accepted");
+
+    let data = fixture.cache.join("datos");
+    let file = data.join("KyoSumiVT").join("SharkCut").join("modelos").join("ggml-small-q5_1.bin");
+    let library = fixture.library("0.1.0");
+    let extra = |library: &Library| library.snapshot().app("sharkcut").unwrap().extras[1].clone();
+    assert!(!extra(&library).present);
+
+    // SharkCut takes a file of the right size as downloaded; so does SharkTools.
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::File::create(&file).unwrap().set_len(190_085_487).unwrap();
+    library.refresh_installed();
+    assert!(extra(&library).present);
+    library.remove_extra("sharkcut", "subtitulos-rapido");
+    assert!(!extra(&library).present);
+    assert!(!file.exists());
+
+    // A download that cannot be had says why and leaves nothing behind.
+    library.download_extra("sharkcut", "subtitulos-rapido");
+    for _ in 0..400 {
+        if extra(&library).downloading.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    assert!(!extra(&library).present);
+    assert!(!file.exists());
+}
+
+#[test]
+fn updates_install_themselves_only_when_there_is_one() {
+    let fixture = Fixture::new("solas");
+    fixture.publish("SharkCut", "0.1.9", b"x");
+    let library = fixture.library("0.1.0");
+    library.check();
+    assert!(library.auto_update().is_empty(), "nothing installed, nothing to update");
+    assert!(!library.snapshot().app("sharkcut").unwrap().busy());
 }

@@ -14,6 +14,8 @@ pub struct Settings {
     pub keep_in_background: bool,
     /// Look for updates on opening and every few hours.
     pub auto_check: bool,
+    /// Install the updates of the applications as they appear, without asking.
+    pub auto_update: bool,
     /// Tell with a Windows notification when an update appears.
     pub notify: bool,
     /// The user has already been told once that closing the window leaves
@@ -23,7 +25,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { keep_in_background: true, auto_check: true, notify: true, background_notice_shown: false }
+        Settings { keep_in_background: true, auto_check: true, auto_update: true, notify: true, background_notice_shown: false }
     }
 }
 
@@ -42,6 +44,12 @@ pub fn config_dir() -> Option<PathBuf> {
     let dir = base_dir("APPDATA", "XDG_CONFIG_HOME", ".config")?.join("SharkTools");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
+}
+
+/// Where the applications keep their data (`%APPDATA%` on Windows): the optional
+/// downloads go to the folder each application reads them from.
+pub fn data_root() -> Option<PathBuf> {
+    base_dir("APPDATA", "XDG_CONFIG_HOME", ".config")
 }
 
 /// Folder for things that can be downloaded again: installers, icons, the
@@ -64,9 +72,10 @@ impl Settings {
     pub fn to_text(&self) -> String {
         let bit = |on: bool| if on { 1 } else { 0 };
         format!(
-            "segundo_plano={}\nbuscar_actualizaciones={}\nnotificaciones={}\naviso_segundo_plano={}\n",
+            "segundo_plano={}\nbuscar_actualizaciones={}\nactualizar_solas={}\nnotificaciones={}\naviso_segundo_plano={}\n",
             bit(self.keep_in_background),
             bit(self.auto_check),
+            bit(self.auto_update),
             bit(self.notify),
             bit(self.background_notice_shown)
         )
@@ -81,6 +90,7 @@ impl Settings {
             match key.trim() {
                 "segundo_plano" => settings.keep_in_background = on,
                 "buscar_actualizaciones" => settings.auto_check = on,
+                "actualizar_solas" => settings.auto_update = on,
                 "notificaciones" => settings.notify = on,
                 "aviso_segundo_plano" => settings.background_notice_shown = on,
                 _ => {}
@@ -109,7 +119,7 @@ mod tests {
 
     #[test]
     fn settings_survive_a_round_trip() {
-        let settings = Settings { keep_in_background: false, auto_check: true, notify: false, background_notice_shown: true };
+        let settings = Settings { keep_in_background: false, auto_check: true, auto_update: false, notify: false, background_notice_shown: true };
         assert_eq!(Settings::from_text(&settings.to_text()), settings);
     }
 

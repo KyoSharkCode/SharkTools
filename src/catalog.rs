@@ -16,6 +16,77 @@ pub const FORMAT: u32 = 1;
 
 const EMBEDDED: &str = include_str!("../catalogo.json");
 
+/// Where the optional downloads may come from, besides the repositories of [`OWNER`].
+pub const EXTRA_SOURCES: [&str; 2] =
+    ["https://github.com/KyoSharkCode/", "https://huggingface.co/ggerganov/whisper.cpp/resolve/"];
+/// Folder, inside the user's application data, that holds the data of the
+/// applications (`%APPDATA%\KyoSumiVT`). Optional downloads only go in there.
+pub const DATA_FOLDER: &str = "KyoSumiVT";
+
+/// A choice of the installer (an Inno Setup task), offered when installing.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct InstallTask {
+    /// Name of the task in the installer.
+    pub id: String,
+    #[serde(rename = "nombre")]
+    pub name: String,
+    /// Whether it starts ticked.
+    #[serde(rename = "marcada", default)]
+    pub checked: bool,
+}
+
+/// Something big an application would otherwise download on first use (the
+/// transcription engine of SharkCut): the user decides whether to fetch it now.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Extra {
+    pub id: String,
+    #[serde(rename = "nombre")]
+    pub name: String,
+    #[serde(rename = "descripcion", default)]
+    pub description: String,
+    pub url: String,
+    /// Size in bytes.
+    #[serde(rename = "tamano")]
+    pub size: u64,
+    pub sha256: String,
+    /// Where the application expects the file, relative to [`DATA_FOLDER`].
+    #[serde(rename = "destino")]
+    pub destination: String,
+    /// Whether it starts ticked when installing.
+    #[serde(rename = "marcado", default)]
+    pub checked: bool,
+}
+
+impl Extra {
+    fn check(&self, app: &str) -> Result<(), String> {
+        let bad = |what: &str| Err(format!("{what} no válido en «{}» de «{app}»", self.id));
+        if self.id.is_empty() || !self.id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) {
+            return bad("identificador");
+        }
+        if self.name.trim().is_empty() {
+            return bad("nombre");
+        }
+        if !EXTRA_SOURCES.iter().any(|source| self.url.starts_with(source)) {
+            return bad("origen");
+        }
+        if self.size == 0 || self.sha256.len() != 64 || !self.sha256.chars().all(|c| c.is_ascii_hexdigit()) {
+            return bad("tamaño o huella");
+        }
+        // Data only, in a folder of its own: never something Windows would run.
+        let parts: Vec<&str> = self.destination.split(['\\', '/']).collect();
+        let plain = |part: &&str| {
+            !part.is_empty()
+                && !part.starts_with('.')
+                && !part.ends_with(['.', ' '])
+                && part.chars().all(|c| c.is_ascii_alphanumeric() || "-_. ".contains(c))
+        };
+        if parts.len() < 2 || !parts.iter().all(plain) || !self.destination.to_ascii_lowercase().ends_with(".bin") {
+            return bad("destino");
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct CatalogEntry {
     /// Stable identifier, used for file names and settings.
@@ -43,6 +114,12 @@ pub struct CatalogEntry {
     /// PNG icon, for applications whose icon is not inside SharkTools.
     #[serde(rename = "icono", default)]
     pub icon_url: String,
+    /// Choices of the installer offered the first time.
+    #[serde(rename = "tareas", default)]
+    pub tasks: Vec<InstallTask>,
+    /// Optional big downloads.
+    #[serde(default)]
+    pub extras: Vec<Extra>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -98,6 +175,17 @@ impl CatalogEntry {
         if !self.icon_url.is_empty() && !self.icon_url.starts_with(&icons) {
             return Err(format!("icono no válido en «{}»", self.id));
         }
+        for task in &self.tasks {
+            if !plain(&task.id, "_") || task.name.trim().is_empty() {
+                return Err(format!("opción de instalación no válida en «{}»", self.id));
+            }
+        }
+        for (index, extra) in self.extras.iter().enumerate() {
+            extra.check(&self.id)?;
+            if self.extras[..index].iter().any(|other| other.id == extra.id) {
+                return Err(format!("descarga opcional repetida en «{}»", self.id));
+            }
+        }
         Ok(())
     }
 }
@@ -151,6 +239,22 @@ mod tests {
         assert!(parse(&entry(|app| app["icono"] = "https://example.com/i.png".into())).is_err());
         assert!(parse(&entry(|app| app["web"] = "file:///c:/x".into())).is_err());
         assert!(parse(&entry(|app| app["id"] = "sharkpaint".into())).is_err());
+    }
+
+    #[test]
+    fn rejects_optional_downloads_that_could_do_harm() {
+        let extra = |change: fn(&mut serde_json::Value)| entry(|app| change(&mut app["extras"][0]));
+        assert_eq!(embedded().apps[0].extras.len(), 2);
+        assert_eq!(embedded().apps[0].tasks[0].id, "escritorio");
+        assert!(parse(&extra(|e| e["url"] = "https://example.com/x.bin".into())).is_err());
+        assert!(parse(&extra(|e| e["destino"] = "..\\..\\Inicio\\x.bin".into())).is_err());
+        assert!(parse(&extra(|e| e["destino"] = "C:\\Windows\\x.bin".into())).is_err());
+        assert!(parse(&extra(|e| e["destino"] = "SharkCut\\modelos\\x.exe".into())).is_err());
+        assert!(parse(&extra(|e| e["destino"] = "suelto.bin".into())).is_err());
+        assert!(parse(&extra(|e| e["sha256"] = "abc".into())).is_err());
+        assert!(parse(&extra(|e| e["tamano"] = 0.into())).is_err());
+        assert!(parse(&extra(|e| e["id"] = "subtitulos-rapido".into())).is_err());
+        assert!(parse(&entry(|app| app["tareas"][0]["id"] = "a\" /DIR=x".into())).is_err());
     }
 
     #[test]

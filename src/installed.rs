@@ -118,13 +118,21 @@ pub const INSTALL_ARGS: [&str; 4] = ["/SP-", "/SILENT", "/NOCANCEL", "/NORESTART
 /// Arguments for an Inno Setup uninstaller: no questions.
 pub const UNINSTALL_ARGS: [&str; 2] = ["/SILENT", "/NORESTART"];
 
-/// Runs an installer and waits for it to finish.
-pub fn run_installer(installer: &Path) -> Result<(), String> {
+/// The argument that tells an installer exactly which of its tasks to do.
+pub fn tasks_arg(tasks: &[String]) -> String {
+    format!("/TASKS={}", tasks.join(","))
+}
+
+/// Runs an installer and waits for it to finish. With `tasks`, exactly those
+/// choices of the installer are made; without, the installer keeps the ones of
+/// the previous installation (what an update wants).
+pub fn run_installer(installer: &Path, tasks: Option<&[String]>) -> Result<(), String> {
     if !cfg!(windows) {
         return Err("Las aplicaciones solo se pueden instalar en Windows.".into());
     }
     let status = std::process::Command::new(installer)
         .args(INSTALL_ARGS)
+        .args(tasks.map(tasks_arg))
         .status()
         .map_err(|error| format!("No se pudo abrir el instalador: {error}"))?;
     if status.success() {

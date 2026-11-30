@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui::{self, vec2, Align, Color32, Layout, RichText, Ui, ViewportCommand};
-use sharktools::library::{self, Activity, AppState, Library, State, Status};
+use sharktools::library::{self, Activity, AppState, InstallChoices, Library, State, Status};
 use sharktools::net::Endpoints;
 use sharktools::notes;
 use sharktools::settings::{self, Settings, CHECK_INTERVAL_HOURS};
@@ -16,7 +16,7 @@ use crate::shell::{self, Signals, Tray};
 use crate::theme;
 use crate::widgets::{self, ButtonKind};
 
-const CARD_HEIGHT: f32 = 204.0;
+const CARD_HEIGHT: f32 = 226.0;
 const CARD_MIN_WIDTH: f32 = 360.0;
 const CARD_GAP: f32 = 8.0;
 /// Height of the row of buttons at the bottom of a card.
@@ -35,6 +35,10 @@ enum Dialog {
     /// What is new in the latest SharkTools.
     OwnNotes,
     ConfirmUninstall(String),
+    /// What to install with an application, before installing it.
+    Install(String),
+    /// The optional downloads of an installed application.
+    Extras(String),
 }
 
 /// An icon that does not come inside SharkTools.
@@ -66,6 +70,8 @@ pub struct SharkToolsApp {
     icon_inbox: IconInbox,
     tray_tooltip: String,
     was_focused: bool,
+    /// What is ticked in the installation dialog, by `tarea:id` or `extra:id`.
+    picks: HashMap<String, bool>,
 }
 
 fn megabytes(bytes: u64) -> String {
@@ -126,6 +132,7 @@ impl SharkToolsApp {
             icon_inbox: Arc::default(),
             tray_tooltip: String::new(),
             was_focused: false,
+            picks: HashMap::new(),
         }
     }
 
@@ -138,14 +145,23 @@ impl SharkToolsApp {
             let mut last: Option<Instant> = None;
             loop {
                 let now = settings.lock().map(|settings| settings.clone()).unwrap_or_default();
+                let tell = now.notify && hidden.load(Ordering::Relaxed);
+                let mut found = Vec::new();
                 if now.auto_check && last.is_none_or(|last| last.elapsed() >= interval) {
                     last = Some(Instant::now());
-                    let found = library.check();
-                    if now.notify && hidden.load(Ordering::Relaxed) {
-                        if let Some((title, text)) = library::announce(&found) {
-                            shell::notify(&title, &text);
-                        }
+                    found = library.check();
+                }
+                if now.auto_check && now.auto_update {
+                    // Every turn, not only after a search: an application that was
+                    // open last time may be closed now.
+                    let updated = library.auto_update();
+                    found.retain(|update| !updated.iter().any(|done| done.name == update.name));
+                    if let Some((title, text)) = library::announce_updated(&updated).filter(|_| tell) {
+                        shell::notify(&title, &text);
                     }
+                }
+                if let Some((title, text)) = library::announce(&found).filter(|_| tell) {
+                    shell::notify(&title, &text);
                 }
                 std::thread::sleep(Duration::from_secs(30));
             }
@@ -207,6 +223,137 @@ impl SharkToolsApp {
                 },
             }
         });
+    }
+
+    fn open_install_dialog(&mut self, app: &AppState) {
+        // Nothing to choose: install straight away.
+        if app.entry.tasks.is_empty() && app.entry.extras.is_empty() {
+            self.library.install(&app.entry.id, InstallChoices::default());
+            return;
+        }
+        self.picks.clear();
+        for task in &app.entry.tasks {
+            self.picks.insert(format!("tarea:{}", task.id), task.checked);
+        }
+        for (extra, state) in app.entry.extras.iter().zip(&app.extras) {
+            self.picks.insert(format!("extra:{}", extra.id), extra.checked && !state.present);
+        }
+        self.dialog = Some(Dialog::Install(app.entry.id.clone()));
+    }
+
+    /// A line of a dialog: a switch, a title and a detail under it.
+    fn option_row(ui: &mut Ui, on: &mut bool, enabled: bool, title: &str, detail: &str) {
+        ui.horizontal_top(|ui| {
+            ui.add_space(2.0);
+            ui.vertical(|ui| {
+                ui.add_space(2.0);
+                widgets::switch(ui, on, enabled);
+            });
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(RichText::new(title).color(theme::TEXTO));
+                if !detail.is_empty() {
+                    let detail = RichText::new(detail).font(theme::body(theme::TAM_TEXTO_PEQUENO)).color(theme::TEXTO_SECUNDARIO);
+                    ui.add(egui::Label::new(detail).wrap());
+                }
+            });
+        });
+        ui.add_space(6.0);
+    }
+
+    fn install_dialog(&mut self, ui: &mut Ui, app: &AppState, close: &mut bool) {
+        ui.set_width(440.0);
+        ui.label(RichText::new(format!("Instalar {}", app.entry.name)).font(theme::bold(16.0)).color(theme::TEXTO));
+        if let Some(release) = &app.latest {
+            let size = release.installer.as_ref().map_or(String::new(), |i| format!(" · {} MB", megabytes(i.size)));
+            let text = format!("Versión {}{size}", release.version);
+            ui.label(RichText::new(text).font(theme::body(theme::TAM_TEXTO_PEQUENO)).color(theme::TEXTO_SECUNDARIO));
+        }
+        ui.add_space(8.0);
+        for task in &app.entry.tasks {
+            let on = self.picks.entry(format!("tarea:{}", task.id)).or_default();
+            Self::option_row(ui, on, true, &task.name, "");
+        }
+        if !app.entry.extras.is_empty() {
+            ui.add_space(2.0);
+            ui.label(RichText::new("DESCARGAS OPCIONALES").font(theme::bold(10.5)).color(theme::TEXTO_SECUNDARIO));
+            ui.add_space(2.0);
+        }
+        for (extra, state) in app.entry.extras.iter().zip(&app.extras) {
+            let on = self.picks.entry(format!("extra:{}", extra.id)).or_default();
+            let title = format!("{} · {} MB", extra.name, megabytes(extra.size));
+            if state.present {
+                let mut yes = true;
+                Self::option_row(ui, &mut yes, false, &title, "Ya está descargado en este equipo.");
+            } else {
+                Self::option_row(ui, on, true, &title, &extra.description);
+            }
+        }
+        ui.label(
+            RichText::new("Lo que no descargues ahora se puede descargar después desde «Componentes».")
+                .font(theme::body(theme::TAM_TEXTO_PEQUENO))
+                .color(theme::TEXTO_SECUNDARIO),
+        );
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            if widgets::button(ui, "Instalar", ButtonKind::Primary, true).clicked() {
+                let picked = |key: String| self.picks.get(&key).copied().unwrap_or(false);
+                let tasks = app.entry.tasks.iter().filter(|t| picked(format!("tarea:{}", t.id))).map(|t| t.id.clone());
+                let extras = app.entry.extras.iter().filter(|e| picked(format!("extra:{}", e.id))).map(|e| e.id.clone());
+                let choices = InstallChoices { tasks: Some(tasks.collect()), extras: extras.collect() };
+                self.library.install(&app.entry.id, choices);
+                *close = true;
+            }
+            *close |= widgets::button(ui, "Cancelar", ButtonKind::Plain, true).clicked();
+        });
+    }
+
+    fn extras_dialog(&mut self, ui: &mut Ui, app: &AppState, close: &mut bool) {
+        ui.set_width(540.0);
+        ui.label(RichText::new(format!("Componentes de {}", app.entry.name)).font(theme::bold(16.0)).color(theme::TEXTO));
+        ui.add_space(8.0);
+        let id = &app.entry.id;
+        for (extra, state) in app.entry.extras.iter().zip(&app.extras) {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(330.0);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    ui.label(RichText::new(&extra.name).color(theme::TEXTO));
+                    let small = |text: String, color| RichText::new(text).font(theme::body(theme::TAM_TEXTO_PEQUENO)).color(color);
+                    match (state.downloading, &state.error) {
+                        (Some((received, total)), _) => {
+                            ui.add_space(3.0);
+                            widgets::progress(ui, 300.0, Some(received as f32 / total.max(1) as f32), theme::ACENTO);
+                            ui.label(small(format!("{} de {} MB", megabytes(received), megabytes(total)), theme::TEXTO_SECUNDARIO));
+                        }
+                        (None, Some(error)) => {
+                            ui.add(egui::Label::new(small(error.clone(), theme::ERROR)).wrap());
+                        }
+                        (None, None) if state.present => {
+                            ui.label(small(format!("Descargado · {} MB", megabytes(extra.size)), theme::ACENTO));
+                        }
+                        (None, None) => {
+                            ui.add(egui::Label::new(small(extra.description.clone(), theme::TEXTO_SECUNDARIO)).wrap());
+                        }
+                    }
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if state.downloading.is_some() {
+                        if widgets::button(ui, "Cancelar", ButtonKind::Plain, true).clicked() {
+                            self.library.cancel_extra(id, &extra.id);
+                        }
+                    } else if state.present {
+                        if widgets::button(ui, "Quitar", ButtonKind::Plain, true).clicked() {
+                            self.library.remove_extra(id, &extra.id);
+                        }
+                    } else if widgets::button(ui, &format!("Descargar · {} MB", megabytes(extra.size)), ButtonKind::Primary, true).clicked() {
+                        self.library.download_extra(id, &extra.id);
+                    }
+                });
+            });
+            ui.add_space(8.0);
+        }
+        *close |= widgets::button(ui, "Cerrar", ButtonKind::Plain, true).clicked();
     }
 
     fn remote_icon(&mut self, id: &str) -> Option<Arc<[u8]>> {
@@ -426,6 +573,14 @@ impl SharkToolsApp {
 
             ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
                 self.card_actions(ui, app, &id, status);
+                for (extra, state) in app.entry.extras.iter().zip(&app.extras) {
+                    if let Some((received, total)) = state.downloading {
+                        ui.add_space(4.0);
+                        widgets::progress(ui, ui.available_width(), Some(received as f32 / total.max(1) as f32), theme::ACENTO);
+                        let text = format!("{}: {} de {} MB", extra.name, megabytes(received), megabytes(total));
+                        ui.label(RichText::new(text).font(theme::body(theme::TAM_TEXTO_PEQUENO)).color(theme::TEXTO_SECUNDARIO));
+                    }
+                }
                 if let Some(error) = &app.error {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 6.0;
@@ -476,7 +631,7 @@ impl SharkToolsApp {
                         Status::NotInstalled => {
                             let available = !app.unpublished;
                             if widgets::button(ui, "Instalar", ButtonKind::Primary, available).clicked() {
-                                self.library.install(id);
+                                self.open_install_dialog(app);
                             }
                         }
                         Status::UpToDate => {
@@ -486,7 +641,7 @@ impl SharkToolsApp {
                         }
                         Status::UpdateAvailable => {
                             if widgets::button(ui, "Actualizar", ButtonKind::Update, true).clicked() {
-                                self.library.install(id);
+                                self.library.install(id, InstallChoices::default());
                             }
                             if widgets::button(ui, "Abrir", ButtonKind::Plain, true).clicked() {
                                 self.library.launch(id);
@@ -505,6 +660,9 @@ impl SharkToolsApp {
                                 if let Some(url) = self.library.release_page(id) {
                                     ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                                 }
+                            }
+                            if !app.entry.extras.is_empty() && ui.button("Componentes…").clicked() {
+                                self.dialog = Some(Dialog::Extras(id.to_string()));
                             }
                             if app.installed.is_some() {
                                 ui.separator();
@@ -547,7 +705,7 @@ impl SharkToolsApp {
             let mut settings = self.settings();
             let before = settings.clone();
             let has_tray = self.tray.is_some();
-            let rows = if self.autostart_error.is_some() { 262.0 } else { 236.0 };
+            let rows = if self.autostart_error.is_some() { 305.0 } else { 279.0 };
             widgets::panel(ui, vec2(width, rows), theme::BORDE, |ui| {
                 ui.label(RichText::new("Ajustes").font(theme::bold(16.0)).color(theme::TEXTO));
                 ui.add_space(8.0);
@@ -578,13 +736,20 @@ impl SharkToolsApp {
                 Self::setting_row(
                     ui,
                     "Buscar actualizaciones automáticamente",
-                    &format!("Al abrir SharkTools y cada {CHECK_INTERVAL_HOURS} horas. Nunca instala nada sin que lo pidas."),
+                    &format!("Al abrir SharkTools y cada {CHECK_INTERVAL_HOURS} horas."),
                     &mut settings.auto_check,
                     true,
                 );
                 Self::setting_row(
                     ui,
-                    "Avisar cuando haya una actualización",
+                    "Actualizar las aplicaciones automáticamente",
+                    "Instala las versiones nuevas al encontrarlas. Una aplicación abierta se deja para cuando la cierres.",
+                    &mut settings.auto_update,
+                    settings.auto_check,
+                );
+                Self::setting_row(
+                    ui,
+                    "Avisar de las actualizaciones",
                     "Con una notificación de Windows, si SharkTools está en segundo plano.",
                     &mut settings.notify,
                     has_tray && settings.auto_check,
@@ -602,7 +767,7 @@ impl SharkToolsApp {
                 ui.add(
                     egui::Label::new(
                         "Software libre bajo la licencia GPL 3.0. No recoge datos: solo se conecta a GitHub para buscar \
-                         versiones y descargar los instaladores.",
+                         versiones y descargar los instaladores, y a Hugging Face si pides el motor de subtítulos.",
                     )
                     .wrap(),
                 );
@@ -669,6 +834,14 @@ impl SharkToolsApp {
                 let Some(release) = &state.own.latest else { return close = true };
                 Self::notes_dialog(ui, &format!("Novedades de SharkTools {}", release.version), &release.notes);
                 close |= widgets::button(ui, "Cerrar", ButtonKind::Primary, true).clicked();
+            }
+            Dialog::Install(id) => {
+                let Some(app) = state.app(id) else { return close = true };
+                self.install_dialog(ui, app, &mut close);
+            }
+            Dialog::Extras(id) => {
+                let Some(app) = state.app(id) else { return close = true };
+                self.extras_dialog(ui, app, &mut close);
             }
             Dialog::ConfirmUninstall(id) => {
                 let Some(app) = state.app(id) else { return close = true };
@@ -774,7 +947,8 @@ impl eframe::App for SharkToolsApp {
         self.dialogs(ui.ctx(), &state);
 
         // Bars and "hace N min" keep moving while something is going on.
-        let busy = state.checking || state.own.downloading.is_some() || state.apps.iter().any(AppState::busy);
+        let extras = state.apps.iter().flat_map(|app| &app.extras).any(|extra| extra.downloading.is_some());
+        let busy = extras || state.checking || state.own.downloading.is_some() || state.apps.iter().any(AppState::busy);
         if busy {
             ui.ctx().request_repaint_after(Duration::from_millis(50));
         } else if state.last_check.is_some() {

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::SystemTime;
 
-use crate::catalog::{self, Catalog, CatalogEntry, OWNER, OWN_REPO};
+use crate::catalog::{self, Catalog, CatalogEntry, Extra, DATA_FOLDER, OWNER, OWN_REPO};
 use crate::installed::{self, Installed};
 use crate::net::{self, Endpoints, Http, NetError};
 use crate::releases::{self, Release};
@@ -33,6 +33,27 @@ pub enum Status {
     UpdateAvailable,
 }
 
+/// An optional download of an application, as it is on this computer.
+#[derive(Clone, Debug, Default)]
+pub struct ExtraState {
+    /// The file is where the application looks for it.
+    pub present: bool,
+    /// Bytes received and total, while it downloads.
+    pub downloading: Option<(u64, u64)>,
+    pub error: Option<String>,
+    cancel: Arc<AtomicBool>,
+}
+
+/// What the user chose when installing an application for the first time.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct InstallChoices {
+    /// The tasks of the installer to do; `None` leaves it to the installer
+    /// (an update keeps what was chosen the first time).
+    pub tasks: Option<Vec<String>>,
+    /// Identifiers of the optional downloads to fetch once installed.
+    pub extras: Vec<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct AppState {
     pub entry: CatalogEntry,
@@ -44,15 +65,37 @@ pub struct AppState {
     pub activity: Activity,
     /// Why the last thing asked for did not work.
     pub error: Option<String>,
+    /// One per optional download of the entry, in the same order.
+    pub extras: Vec<ExtraState>,
     cancel: Arc<AtomicBool>,
 }
 
+/// Where an optional download goes: inside the data folder of the applications.
+fn extra_path(data_root: Option<&PathBuf>, extra: &Extra) -> Option<PathBuf> {
+    let mut path = data_root?.join(DATA_FOLDER);
+    path.extend(extra.destination.split(['\\', '/']));
+    Some(path)
+}
+
+/// The applications take a file of the announced size as downloaded.
+fn extra_present(data_root: Option<&PathBuf>, extra: &Extra) -> bool {
+    extra_path(data_root, extra)
+        .and_then(|path| std::fs::metadata(path).ok())
+        .is_some_and(|file| file.is_file() && file.len() == extra.size)
+}
+
 impl AppState {
-    fn new(entry: CatalogEntry) -> Self {
+    fn new(entry: CatalogEntry, data_root: Option<&PathBuf>) -> Self {
         let installed = installed::find(&entry.installer_id);
+        let extras = entry
+            .extras
+            .iter()
+            .map(|extra| ExtraState { present: extra_present(data_root, extra), ..Default::default() })
+            .collect();
         AppState {
             entry,
             installed,
+            extras,
             latest: None,
             unpublished: false,
             activity: Activity::Idle,
@@ -147,6 +190,18 @@ pub fn announce(found: &[Found]) -> Option<(String, String)> {
     }
 }
 
+/// Title and text of the notification that tells what was updated by itself.
+pub fn announce_updated(updated: &[Found]) -> Option<(String, String)> {
+    let names: Vec<String> = updated.iter().map(|found| format!("{} {}", found.name, found.version)).collect();
+    match names.as_slice() {
+        [] => None,
+        [one] => Some(("Aplicación actualizada".into(), format!("{one} ya está instalada."))),
+        [rest @ .., last] => {
+            Some(("Aplicaciones actualizadas".into(), format!("{} y {last} ya están instaladas.", rest.join(", "))))
+        }
+    }
+}
+
 struct Inner {
     state: Mutex<State>,
     /// `id versión` of the updates already reported by [`Library::check`].
@@ -154,6 +209,8 @@ struct Inner {
     http: Http,
     endpoints: Endpoints,
     cache_dir: Option<PathBuf>,
+    /// The user's application data folder, where optional downloads go.
+    data_root: Option<PathBuf>,
     own_version: String,
     wake: Box<dyn Fn() + Send + Sync>,
 }
@@ -171,12 +228,13 @@ fn cached_catalog_name(own_version: &str) -> String {
 impl Library {
     /// `wake` is called (from any thread) whenever the state changes.
     pub fn new(endpoints: Endpoints, cache_dir: Option<PathBuf>, wake: impl Fn() + Send + Sync + 'static) -> Self {
-        Self::with_version(endpoints, cache_dir, env!("CARGO_PKG_VERSION"), wake)
+        Self::with_version(endpoints, cache_dir, crate::settings::data_root(), env!("CARGO_PKG_VERSION"), wake)
     }
 
     pub fn with_version(
         endpoints: Endpoints,
         cache_dir: Option<PathBuf>,
+        data_root: Option<PathBuf>,
         own_version: &str,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Self {
@@ -187,7 +245,7 @@ impl Library {
             .filter(|catalog| !catalog.apps.is_empty())
             .unwrap_or_else(catalog::embedded);
         let state = State {
-            apps: catalog.apps.into_iter().map(AppState::new).collect(),
+            apps: catalog.apps.into_iter().map(|entry| AppState::new(entry, data_root.as_ref())).collect(),
             own: OwnUpdate::default(),
             checking: false,
             last_check: None,
@@ -200,6 +258,7 @@ impl Library {
                 http: Http::new(),
                 endpoints,
                 cache_dir,
+                data_root,
                 own_version: own_version.to_string(),
                 wake: Box::new(wake),
             }),
@@ -252,6 +311,13 @@ impl Library {
                     app.installed = installed;
                     changed = true;
                 }
+                for (extra, state) in app.entry.extras.iter().zip(app.extras.iter_mut()) {
+                    let present = extra_present(self.inner.data_root.as_ref(), extra);
+                    if state.downloading.is_none() && state.present != present {
+                        state.present = present;
+                        changed = true;
+                    }
+                }
             }
         }
         if changed {
@@ -262,19 +328,20 @@ impl Library {
     // ---- Looking for updates ----
 
     fn apply_catalog(&self, catalog: Catalog) {
+        let data_root = self.inner.data_root.as_ref();
         self.update(|state| {
             let mut previous = std::mem::take(&mut state.apps);
             for entry in catalog.apps {
                 let kept = previous.iter().position(|app| app.entry.id == entry.id).map(|i| previous.remove(i));
                 state.apps.push(match kept {
-                    Some(mut app) => {
-                        if app.entry.installer_id != entry.installer_id {
-                            app.installed = installed::find(&entry.installer_id);
-                        }
+                    // Same installer and same optional downloads: only the texts changed.
+                    Some(mut app) if app.entry.installer_id == entry.installer_id && app.entry.extras == entry.extras => {
                         app.entry = entry;
                         app
                     }
-                    None => AppState::new(entry),
+                    Some(app) if app.extras.iter().any(|extra| extra.downloading.is_some()) => app,
+                    Some(app) => AppState { latest: app.latest, unpublished: app.unpublished, ..AppState::new(entry, data_root) },
+                    None => AppState::new(entry, data_root),
                 });
             }
             // An application in the middle of something stays until it finishes.
@@ -361,15 +428,22 @@ impl Library {
 
     // ---- Installing, updating, removing, opening ----
 
-    /// Downloads the latest installer of an application and runs it. Installing
-    /// and updating are the same thing: the installer replaces what is there.
-    pub fn install(&self, id: &str) {
+    /// Downloads the latest installer of an application and runs it, then
+    /// fetches the optional downloads chosen. Installing and updating are the
+    /// same thing: the installer replaces what is there.
+    pub fn install(&self, id: &str, choices: InstallChoices) {
         let Some(cancel) = self.begin(id, Activity::Downloading { received: 0, total: 0 }) else { return };
         let library = self.clone();
         let id = id.to_string();
         std::thread::spawn(move || {
-            let result = library.install_blocking(&id, &cancel);
+            let result = library.install_blocking(&id, &cancel, choices.tasks.as_deref());
+            let installed = result.is_ok();
             library.finish(&id, result);
+            if installed {
+                for extra in &choices.extras {
+                    library.download_extra(&id, extra);
+                }
+            }
         });
     }
 
@@ -396,7 +470,7 @@ impl Library {
     }
 
     /// The whole installation, waiting for each step. Public so it can be tested.
-    pub fn install_blocking(&self, id: &str, cancel: &AtomicBool) -> Result<(), String> {
+    pub fn install_blocking(&self, id: &str, cancel: &AtomicBool, tasks: Option<&[String]>) -> Result<(), String> {
         let app = self.lock().app(id).cloned().ok_or("Esa aplicación ya no está en la biblioteca.")?;
         // Never looked up (offline at the start, or installing straight away).
         let release = match app.latest.clone() {
@@ -442,12 +516,103 @@ impl Library {
         }
 
         self.update_app(id, |app| app.activity = Activity::Installing);
-        installed::run_installer(&file)?;
+        installed::run_installer(&file, tasks)?;
         let _ = std::fs::remove_file(&file);
         match installed::find(&app.entry.installer_id) {
             Some(_) => Ok(()),
             None => Err("El instalador terminó, pero la aplicación no aparece instalada.".into()),
         }
+    }
+
+    /// Installs every update waiting, one after another, and returns what was
+    /// updated. An application that is open is left for another time: its
+    /// installer would close it.
+    pub fn auto_update(&self) -> Vec<Found> {
+        let waiting: Vec<AppState> =
+            self.lock().apps.iter().filter(|app| app.status() == Status::UpdateAvailable && !app.busy()).cloned().collect();
+        let mut updated = Vec::new();
+        for app in waiting {
+            let id = &app.entry.id;
+            if app.executable().is_some_and(|exe| installed::is_running(&exe)) {
+                continue;
+            }
+            let Some(cancel) = self.begin(id, Activity::Downloading { received: 0, total: 0 }) else { continue };
+            let result = self.install_blocking(id, &cancel, None);
+            if result.is_ok() {
+                let version = app.latest.as_ref().map(|release| release.version.clone()).unwrap_or_default();
+                updated.push(Found { name: app.entry.name.clone(), version });
+            }
+            self.finish(id, result);
+        }
+        updated
+    }
+
+    // ---- Optional downloads ----
+
+    fn update_extra(&self, id: &str, extra_id: &str, change: impl FnOnce(&mut ExtraState)) {
+        self.update_app(id, |app| {
+            let index = app.entry.extras.iter().position(|extra| extra.id == extra_id);
+            if let Some(state) = index.and_then(|index| app.extras.get_mut(index)) {
+                change(state);
+            }
+        });
+    }
+
+    /// Fetches an optional download of an application, without waiting.
+    pub fn download_extra(&self, id: &str, extra_id: &str) {
+        let mut job = None;
+        self.update_app(id, |app| {
+            let Some(index) = app.entry.extras.iter().position(|extra| extra.id == extra_id) else { return };
+            let state = &mut app.extras[index];
+            if state.downloading.is_none() && !state.present {
+                *state = ExtraState { downloading: Some((0, app.entry.extras[index].size)), ..Default::default() };
+                job = Some((app.entry.extras[index].clone(), state.cancel.clone()));
+            }
+        });
+        let Some((extra, cancel)) = job else { return };
+        let (library, id) = (self.clone(), id.to_string());
+        std::thread::spawn(move || {
+            let result = library.download_extra_blocking(&id, &extra, &cancel);
+            library.update_extra(&id, &extra.id, |state| {
+                state.downloading = None;
+                state.present = result.is_ok();
+                // Cancelling is not an error to tell about.
+                state.error = result.err().filter(|_| !cancel.load(Ordering::Relaxed));
+            });
+        });
+    }
+
+    fn download_extra_blocking(&self, id: &str, extra: &Extra, cancel: &AtomicBool) -> Result<(), String> {
+        let path = extra_path(self.inner.data_root.as_ref(), extra).ok_or("No hay carpeta donde guardar la descarga.")?;
+        let total = extra.size;
+        let mut last = 0u64;
+        self.inner
+            .http
+            .download(&extra.url, &path, total, &extra.sha256, cancel, |received| {
+                if received == total || received - last >= (total / 200).max(1) {
+                    last = received;
+                    self.update_extra(id, &extra.id, |state| state.downloading = Some((received, total)));
+                }
+            })
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn cancel_extra(&self, id: &str, extra_id: &str) {
+        self.update_extra(id, extra_id, |state| state.cancel.store(true, Ordering::Relaxed));
+    }
+
+    /// Deletes an optional download to free its space.
+    pub fn remove_extra(&self, id: &str, extra_id: &str) {
+        let extra = self.lock().app(id).and_then(|app| app.entry.extras.iter().find(|e| e.id == extra_id).cloned());
+        let Some(extra) = extra else { return };
+        let result = match extra_path(self.inner.data_root.as_ref(), &extra) {
+            Some(path) if path.exists() => std::fs::remove_file(path).map_err(|error| format!("No se pudo quitar: {error}")),
+            _ => Ok(()),
+        };
+        self.update_extra(id, extra_id, |state| {
+            state.present = result.is_err() && state.present;
+            state.error = result.err();
+        });
     }
 
     /// Stops the download of an application, if there is one.

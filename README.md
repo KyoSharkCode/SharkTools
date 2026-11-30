@@ -19,8 +19,12 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 - **Biblioteca.** Cada aplicación con su versión instalada y la última publicada.
 - **Instalar y actualizar con un clic.** Descarga el instalador oficial de GitHub Releases,
   comprueba su tamaño y su huella SHA-256 y lo ejecuta. Nada se ejecuta sin comprobar.
-- **Busca actualizaciones** al abrirse y cada 6 horas, y avisa con una notificación de
-  Windows. Nunca instala nada sin que lo pidas.
+- **Actualizaciones.** Las busca al abrirse y cada 6 horas y, si quieres, las instala
+  sola (una aplicación abierta se deja para cuando la cierres). Avisa con una
+  notificación de Windows.
+- **Opciones al instalar.** Antes de instalar se elige qué más traer: el acceso directo
+  del escritorio o las descargas pesadas que la aplicación pediría después, como el
+  motor de subtítulos de SharkCut. Lo que no se descargue entonces queda en «Componentes».
 - **Segundo plano, si quieres.** Al cerrar la ventana se queda en el área de notificaciones
   (junto al reloj); desde su icono se abre, se buscan actualizaciones o se cierra del todo.
   También puede abrirse al iniciar Windows. Las dos cosas se eligen en Ajustes.
@@ -38,7 +42,8 @@ permisos de administrador. Si Windows avisa («Windows protegió tu PC»), pulsa
 ## Privacidad
 
 No recoge datos: no hay cuentas, publicidad ni telemetría. Solo se conecta a GitHub para
-leer el catálogo, buscar versiones y descargar instaladores.
+leer el catálogo, buscar versiones y descargar instaladores, y a Hugging Face solo si
+pides el motor de subtítulos de SharkCut (el mismo archivo que descargaría SharkCut).
 
 ## Añadir una aplicación
 
