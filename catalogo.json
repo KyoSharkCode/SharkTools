@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "sharkcut",
+      "nombre": "SharkCut",
+      "lema": "Editor de video para VODs y shorts",
+      "descripcion": "Edita VODs largos de stream y saca de ellos clips y shorts: subtítulos automáticos, transiciones con sonido, keyframes y exportación por la GPU.",
+      "repo": "SharkCut",
+      "id_instalador": "{8C1F3A52-6B7E-4E44-9B1E-5A2C7D3F9E10}",
+      "ejecutable": "bin\\SharkCut.exe",
+      "web": "https://kyosharkcode.github.io/SharkCut/",
+      "color": "#3A7BD5",
+      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkCut/main/src/app/icons/sharkcut.png",
+      "tareas": [
+        {
+          "id": "escritorio",
+          "nombre": "Crear un acceso directo en el escritorio",
+          "marcada": true,
+          "nombre_en": "Create a desktop shortcut"
+        }
+      ],
+      "extras": [
+        {
+          "id": "subtitulos-preciso",
+          "nombre": "Motor de subtítulos: preciso",
+          "descripcion": "Para los subtítulos automáticos con la mejor calidad. Si no lo descargas ahora, SharkCut lo pedirá la primera vez que transcribas.",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+          "tamano": 574041195,
+          "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+          "destino": "SharkCut\\modelos\\ggml-large-v3-turbo-q5_0.bin",
+          "marcado": false,
+          "nombre_en": "Subtitle engine: accurate",
+          "descripcion_en": "For automatic subtitles at the best quality. If you do not download it now, SharkCut will ask for it the first time you transcribe."
+        },
+        {
+          "id": "subtitulos-rapido",
+          "nombre": "Motor de subtítulos: rápido",
+          "descripcion": "Más ligero y veloz, algo menos preciso.",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+          "tamano": 190085487,
+          "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+          "destino": "SharkCut\\modelos\\ggml-small-q5_1.bin",
+          "marcado": false,
+          "nombre_en": "Subtitle engine: fast",
+          "descripcion_en": "Lighter and quicker, slightly less accurate."
+        }
+      ],
+      "categorias": [
+        "Video"
+      ],
+      "lema_en": "Video editor for VODs and shorts",
+      "descripcion_en": "Edit long stream VODs and cut clips and shorts out of them: automatic subtitles, transitions with sound, keyframes and GPU export."
+    },
+    {
+      "id": "sharkpaint",
+      "nombre": "SharkPaint",
+      "lema": "Dibujo y pintura digital",
+      "descripcion": "Pinta con pinceles sensibles a la presión, capas, máscaras y mezcla de color. Abre y exporta documentos .psd e importa pinceles .abr.",
+      "repo": "SharkPaint",
+      "id_instalador": "{054B618B-73DB-4F70-8833-4668CEAD79F2}",
+      "ejecutable": "SharkPaint.exe",
+      "web": "https://kyosharkcode.github.io/SharkPaint/",
+      "color": "#BDB0E6",
+      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkPaint/main/assets/icons/sharkpaint.png",
+      "tareas": [
+        {
+          "id": "escritorio",
+          "nombre": "Crear un acceso directo en el escritorio",
+          "marcada": true,
+          "nombre_en": "Create a desktop shortcut"
+        }
+      ],
+      "categorias": [
+        "Dibujo"
+      ],
+      "lema_en": "Digital drawing and painting",
+      "descripcion_en": "Paint with pressure-sensitive brushes, layers, masks and colour mixing. Opens and exports .psd documents and imports .abr brushes."
+    },
+    {
+      "id": "sharkpicture",
+      "nombre": "SharkPicture",
+      "estado": "proximamente",
+      "categorias": [
+        "Imagen"
+      ],
+      "lema": "Edición de fotografía",
+      "descripcion": "Retoca y compón tus fotos con capas, ajustes de color y herramientas de selección.",
+      "lema_en": "Photo editing",
+      "descripcion_en": "Retouch and compose your photos with layers, colour adjustments and selection tools.",
+      "color": "#6FE3F0"
+    },
+    {
+      "id": "sharkclips",
+      "nombre": "SharkClips",
+      "estado": "proximamente",
+      "categorias": [
+        "Video"
+      ],
+      "lema": "Clips automáticos de tus partidas",
+      "descripcion": "Detecta los mejores momentos mientras juegas y los guarda como clips listos para compartir.",
+      "lema_en": "Automatic clips of your games",
+      "descripcion_en": "Detects the best moments while you play and saves them as clips ready to share.",
+      "color": "#E0B440"
+    },
+    {
+      "id": "sharkanimated",
+      "nombre": "SharkAnimated",
+      "estado": "proximamente",
+      "categorias": [
+        "Animación"
+      ],
+      "lema": "Animación 2D",
+      "descripcion": "Crea animaciones 2D con línea de tiempo, capas y keyframes.",
+      "lema_en": "2D animation",
+      "descripcion_en": "Make 2D animations with a timeline, layers and keyframes.",
+      "color": "#BDB0E6"
+    },
+    {
+      "id": "sharkvector",
+      "nombre": "SharkVector",
+      "estado": "proximamente",
+      "categorias": [
+        "Dibujo"
+      ],
+      "lema": "Ilustración y vectores",
+      "descripcion": "Dibuja ilustraciones, logotipos e iconos con formas y trazos vectoriales que escalan sin perder calidad.",
+      "lema_en": "Illustration and vectors",
+      "descripcion_en": "Draw illustrations, logos and icons with vector shapes and strokes that scale without losing quality.",
+      "color": "#4FBF8F"
+    }
+  ]
+}
