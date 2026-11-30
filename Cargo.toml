@@ -24,7 +24,6 @@ sha2 = "0.11"
 ureq = { version = "3", default-features = false, features = ["native-tls-no-default", "gzip"] }
 
 [target.'cfg(windows)'.dependencies]
-raw-window-handle = "0.6"
 tauri-winrt-notification = "0.8"
 tray-icon = { version = "0.27", default-features = false }
 winreg = "0.56"

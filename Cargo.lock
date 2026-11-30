@@ -3244,7 +3244,6 @@ dependencies = [
  "eframe",
  "egui_extras",
  "image",
- "raw-window-handle",
  "serde",
  "serde_json",
  "sha2",

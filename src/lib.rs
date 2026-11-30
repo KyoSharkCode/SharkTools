@@ -7,6 +7,7 @@ pub mod catalog;
 pub mod installed;
 pub mod library;
 pub mod net;
+pub mod notes;
 pub mod releases;
 pub mod settings;
 pub mod version;

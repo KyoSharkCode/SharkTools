@@ -124,6 +124,29 @@ pub struct Found {
     pub version: String,
 }
 
+/// Every update waiting right now, the one of SharkTools included.
+pub fn pending(state: &State) -> Vec<Found> {
+    let apps = state
+        .apps
+        .iter()
+        .filter(|app| app.status() == Status::UpdateAvailable)
+        .filter_map(|app| Some(Found { name: app.entry.name.clone(), version: app.latest.as_ref()?.version.clone() }));
+    let own = state.own.latest.iter().map(|release| Found { name: "SharkTools".into(), version: release.version.clone() });
+    apps.chain(own).collect()
+}
+
+/// Title and text of the notification that tells about these updates.
+pub fn announce(found: &[Found]) -> Option<(String, String)> {
+    let names: Vec<String> = found.iter().map(|found| format!("{} {}", found.name, found.version)).collect();
+    match names.as_slice() {
+        [] => None,
+        [one] => Some(("Hay una actualización".into(), format!("{one} está disponible."))),
+        [rest @ .., last] => {
+            Some(("Hay actualizaciones".into(), format!("{} y {last} están disponibles.", rest.join(", "))))
+        }
+    }
+}
+
 struct Inner {
     state: Mutex<State>,
     /// `id versión` of the updates already reported by [`Library::check`].
@@ -319,15 +342,9 @@ impl Library {
                 state.last_check = Some(SystemTime::now());
             }
             let mut reported = self.inner.reported.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            let updates = state
-                .apps
-                .iter()
-                .filter(|app| app.status() == Status::UpdateAvailable)
-                .filter_map(|app| Some((app.entry.name.clone(), app.latest.as_ref()?.version.clone())));
-            let own = state.own.latest.iter().map(|release| ("SharkTools".to_string(), release.version.clone()));
-            for (name, version) in updates.chain(own) {
-                if reported.insert(format!("{name} {version}")) {
-                    found.push(Found { name, version });
+            for update in pending(state) {
+                if reported.insert(format!("{} {}", update.name, update.version)) {
+                    found.push(update);
                 }
             }
         });
@@ -552,6 +569,28 @@ impl Library {
         result
     }
 
+    /// The PNG icon of an application whose icon is not inside SharkTools:
+    /// from the cache, or downloaded once. Waits for the network.
+    pub fn fetch_icon(&self, id: &str) -> Option<Vec<u8>> {
+        const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+        let url = self.lock().app(id)?.entry.icon_url.clone();
+        let cached = self.inner.cache_dir.as_ref().map(|dir| dir.join("iconos").join(format!("{id}.png")));
+        if let Some(bytes) = cached.as_ref().and_then(|file| std::fs::read(file).ok()) {
+            if bytes.starts_with(PNG) {
+                return Some(bytes);
+            }
+        }
+        if url.is_empty() || !self.inner.endpoints.allows_download(&url) {
+            return None;
+        }
+        let bytes = self.inner.http.get_bytes(&url, 1024 * 1024).ok().filter(|bytes| bytes.starts_with(PNG))?;
+        if let Some(file) = cached {
+            let _ = file.parent().map(std::fs::create_dir_all);
+            let _ = std::fs::write(file, &bytes);
+        }
+        Some(bytes)
+    }
+
     /// Page with the releases of an application, to download by hand.
     pub fn release_page(&self, id: &str) -> Option<String> {
         let state = self.lock();
@@ -560,5 +599,24 @@ impl Library {
             Some(release) if !release.page_url.is_empty() => release.page_url.clone(),
             _ => releases::releases_page(&app.entry.repo),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn announces_updates_in_plain_words() {
+        let found = |name: &str, version: &str| Found { name: name.into(), version: version.into() };
+        assert_eq!(announce(&[]), None);
+        assert_eq!(
+            announce(&[found("SharkCut", "0.2.0")]),
+            Some(("Hay una actualización".into(), "SharkCut 0.2.0 está disponible.".into()))
+        );
+        assert_eq!(
+            announce(&[found("SharkCut", "0.2.0"), found("SharkPaint", "0.1.7"), found("SharkTools", "0.1.1")]).unwrap().1,
+            "SharkCut 0.2.0, SharkPaint 0.1.7 y SharkTools 0.1.1 están disponibles."
+        );
     }
 }

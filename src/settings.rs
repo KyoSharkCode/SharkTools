@@ -16,11 +16,14 @@ pub struct Settings {
     pub auto_check: bool,
     /// Tell with a Windows notification when an update appears.
     pub notify: bool,
+    /// The user has already been told once that closing the window leaves
+    /// SharkTools in the notification area.
+    pub background_notice_shown: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { keep_in_background: true, auto_check: true, notify: true }
+        Settings { keep_in_background: true, auto_check: true, notify: true, background_notice_shown: false }
     }
 }
 
@@ -61,10 +64,11 @@ impl Settings {
     pub fn to_text(&self) -> String {
         let bit = |on: bool| if on { 1 } else { 0 };
         format!(
-            "segundo_plano={}\nbuscar_actualizaciones={}\nnotificaciones={}\n",
+            "segundo_plano={}\nbuscar_actualizaciones={}\nnotificaciones={}\naviso_segundo_plano={}\n",
             bit(self.keep_in_background),
             bit(self.auto_check),
-            bit(self.notify)
+            bit(self.notify),
+            bit(self.background_notice_shown)
         )
     }
 
@@ -78,6 +82,7 @@ impl Settings {
                 "segundo_plano" => settings.keep_in_background = on,
                 "buscar_actualizaciones" => settings.auto_check = on,
                 "notificaciones" => settings.notify = on,
+                "aviso_segundo_plano" => settings.background_notice_shown = on,
                 _ => {}
             }
         }
@@ -104,7 +109,7 @@ mod tests {
 
     #[test]
     fn settings_survive_a_round_trip() {
-        let settings = Settings { keep_in_background: false, auto_check: true, notify: false };
+        let settings = Settings { keep_in_background: false, auto_check: true, notify: false, background_notice_shown: true };
         assert_eq!(Settings::from_text(&settings.to_text()), settings);
     }
 

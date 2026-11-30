@@ -1,2 +1,101 @@
 # SharkTools
-My App library
+
+La biblioteca de las aplicaciones Shark para Windows: desde una sola ventana se instalan,
+se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita en Rust
+(sin navegador embebido: se compila a un único `SharkTools.exe`).
+
+**[Descargar SharkTools](https://github.com/KyoSharkCode/SharkTools/releases/latest)** ·
+[Reportar un error o proponer una idea](https://github.com/KyoSharkCode/SharkTools/issues)
+
+## Aplicaciones
+
+| Aplicación | Qué es |
+| --- | --- |
+| [SharkCut](https://github.com/KyoSharkCode/SharkCut) | Editor de video para VODs largos de stream, clips y shorts. |
+| [SharkPaint](https://github.com/KyoSharkCode/SharkPaint) | Dibujo y pintura digital. |
+
+## Qué hace
+
+- **Biblioteca.** Cada aplicación con su versión instalada y la última publicada.
+- **Instalar y actualizar con un clic.** Descarga el instalador oficial de GitHub Releases,
+  comprueba su tamaño y su huella SHA-256 y lo ejecuta. Nada se ejecuta sin comprobar.
+- **Busca actualizaciones** al abrirse y cada 6 horas, y avisa con una notificación de
+  Windows. Nunca instala nada sin que lo pidas.
+- **Segundo plano, si quieres.** Al cerrar la ventana se queda en el área de notificaciones
+  (junto al reloj); desde su icono se abre, se buscan actualizaciones o se cierra del todo.
+  También puede abrirse al iniciar Windows. Las dos cosas se eligen en Ajustes.
+- **Se actualiza sola**: SharkTools también busca su propia versión nueva.
+
+SharkTools no guarda una lista de lo instalado: lee el registro que deja cada instalador,
+así que reconoce igual una aplicación instalada o quitada a mano.
+
+## Requisitos e instalación
+
+Windows 10 u 11 de 64 bits. Descarga `SharkTools-X.Y.Z-Setup.exe` y ejecútalo; no pide
+permisos de administrador. Si Windows avisa («Windows protegió tu PC»), pulsa
+**Más información → Ejecutar de todas formas**: aún no tiene firma digital.
+
+## Privacidad
+
+No recoge datos: no hay cuentas, publicidad ni telemetría. Solo se conecta a GitHub para
+leer el catálogo, buscar versiones y descargar instaladores.
+
+## Añadir una aplicación
+
+Las aplicaciones están en [`catalogo.json`](catalogo.json). SharkTools lleva una copia
+dentro y además lee la de la rama `main` de este repositorio cada vez que busca
+actualizaciones, así que **una aplicación nueva aparece sin publicar un SharkTools nuevo**.
+
+```json
+{
+  "id": "sharkcut",
+  "nombre": "SharkCut",
+  "lema": "Editor de video para VODs y shorts",
+  "descripcion": "Texto de la tarjeta (hasta tres líneas).",
+  "repo": "SharkCut",
+  "id_instalador": "{8C1F3A52-6B7E-4E44-9B1E-5A2C7D3F9E10}",
+  "ejecutable": "bin\\SharkCut.exe",
+  "web": "https://kyosharkcode.github.io/SharkCut/",
+  "color": "#3A7BD5",
+  "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkCut/main/src/app/icons/sharkcut.png"
+}
+```
+
+Lo que tiene que cumplir la aplicación:
+
+- Su repositorio está en la cuenta `KyoSharkCode` (SharkTools no instala desde ninguna otra).
+- Publica sus versiones en GitHub Releases con la etiqueta `vX.Y.Z` y un instalador de
+  Inno Setup llamado `…-Setup.exe`.
+- `id_instalador` es el `AppId` de su `.iss` (con llaves) y `ejecutable` la ruta del
+  programa dentro de la carpeta de instalación.
+
+## Desarrollo
+
+```bash
+cargo test
+```
+
+```bash
+cargo run
+```
+
+- `src/` — el núcleo (`catalog`, `releases`, `net`, `installed`, `library`) no dibuja nada y
+  se prueba sin ventana; la interfaz (egui) está en `app.rs`, `widgets.rs` y `theme.rs`, y
+  lo propio de Windows (bandeja, instancia única, notificaciones) en `shell.rs`.
+- La interfaz sigue el tema «Marea Profunda» de SharkCut (`theme.rs` copia los valores de
+  su `Theme.qml`).
+- `SHARKTOOLS_SERVIDOR=http://…` hace que SharkTools pregunte a otro servidor que responda
+  como GitHub, para probar versiones sin publicarlas.
+- El icono se genera con `python3 tools/icono/generar_icono.py` (necesita Pillow).
+
+### Publicar una versión
+
+1. Sube la versión en `Cargo.toml` y escribe `docs/novedades/X.Y.Z.md`.
+2. Crea la etiqueta `vX.Y.Z`. La integración continua compila, crea el instalador y
+   publica la versión en GitHub Releases.
+
+## Licencia
+
+SharkTools es software libre bajo la licencia GPL 3.0 (ver [LICENSE](LICENSE)). El nombre
+«SharkTools», el logotipo y el icono **no** están cubiertos por la GPL: ver
+[MARCA.md](MARCA.md).
