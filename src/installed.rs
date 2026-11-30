@@ -5,6 +5,7 @@
 //! installed and where, so SharkTools keeps no list of its own: an application
 //! installed or removed by hand is seen just the same.
 
+use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -104,13 +105,13 @@ pub fn is_running(executable: &Path) -> bool {
 /// Opens a program without waiting for it.
 pub fn launch(executable: &Path) -> Result<(), String> {
     if !executable.is_file() {
-        return Err("No se encuentra el programa. Prueba a instalarlo de nuevo.".into());
+        return Err(tr("No se encuentra el programa. Prueba a instalarlo de nuevo.", "The program cannot be found. Try installing it again.").into());
     }
     let mut command = std::process::Command::new(executable);
     if let Some(folder) = executable.parent() {
         command.current_dir(folder);
     }
-    command.spawn().map(drop).map_err(|error| format!("No se pudo abrir: {error}"))
+    command.spawn().map(drop).map_err(|error| trf("No se pudo abrir: {}", "Could not open it: {}", &[&error.to_string()]))
 }
 
 /// Arguments for an Inno Setup installer: with its progress window, no questions.
@@ -128,19 +129,19 @@ pub fn tasks_arg(tasks: &[String]) -> String {
 /// the previous installation (what an update wants).
 pub fn run_installer(installer: &Path, tasks: Option<&[String]>) -> Result<(), String> {
     if !cfg!(windows) {
-        return Err("Las aplicaciones solo se pueden instalar en Windows.".into());
+        return Err(tr("Las aplicaciones solo se pueden instalar en Windows.", "Applications can only be installed on Windows.").into());
     }
     let status = std::process::Command::new(installer)
         .args(INSTALL_ARGS)
         .args(tasks.map(tasks_arg))
         .status()
-        .map_err(|error| format!("No se pudo abrir el instalador: {error}"))?;
+        .map_err(|error| trf("No se pudo abrir el instalador: {}", "Could not start the installer: {}", &[&error.to_string()]))?;
     if status.success() {
         Ok(())
     } else {
         Err(match status.code() {
-            Some(code) => format!("La instalación no terminó (código {code})."),
-            None => "La instalación no terminó.".into(),
+            Some(code) => trf("La instalación no terminó (código {}).", "The installation did not finish (code {}).", &[&code.to_string()]),
+            None => tr("La instalación no terminó.", "The installation did not finish.").into(),
         })
     }
 }
@@ -149,13 +150,13 @@ pub fn run_installer(installer: &Path, tasks: Option<&[String]>) -> Result<(), S
 /// has to close while it is replaced).
 pub fn start_installer(installer: &Path) -> Result<(), String> {
     if !cfg!(windows) {
-        return Err("Las aplicaciones solo se pueden instalar en Windows.".into());
+        return Err(tr("Las aplicaciones solo se pueden instalar en Windows.", "Applications can only be installed on Windows.").into());
     }
     std::process::Command::new(installer)
         .args(INSTALL_ARGS)
         .spawn()
         .map(drop)
-        .map_err(|error| format!("No se pudo abrir el instalador: {error}"))
+        .map_err(|error| trf("No se pudo abrir el instalador: {}", "Could not start the installer: {}", &[&error.to_string()]))
 }
 
 /// Runs the uninstaller and waits until the application is gone.
@@ -167,11 +168,11 @@ pub fn uninstall(installer_id: &str, installed: &Installed) -> Result<(), String
         .uninstaller
         .as_deref()
         .filter(|path| path.is_file())
-        .ok_or("No se encuentra el desinstalador. Usa «Aplicaciones instaladas» de Windows.")?;
+        .ok_or_else(|| tr("No se encuentra el desinstalador. Usa «Aplicaciones instaladas» de Windows.", "The uninstaller cannot be found. Use “Installed apps” in Windows.").to_string())?;
     std::process::Command::new(uninstaller)
         .args(UNINSTALL_ARGS)
         .status()
-        .map_err(|error| format!("No se pudo abrir el desinstalador: {error}"))?;
+        .map_err(|error| trf("No se pudo abrir el desinstalador: {}", "Could not start the uninstaller: {}", &[&error.to_string()]))?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
     while std::time::Instant::now() < deadline {
         if find(installer_id).is_none() {
@@ -179,7 +180,7 @@ pub fn uninstall(installer_id: &str, installed: &Installed) -> Result<(), String
         }
         std::thread::sleep(std::time::Duration::from_millis(400));
     }
-    Err("La desinstalación no terminó.".into())
+    Err(tr("La desinstalación no terminó.", "The uninstallation did not finish.").into())
 }
 
 #[cfg(test)]

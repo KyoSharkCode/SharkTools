@@ -4,6 +4,7 @@
 
 pub mod autostart;
 pub mod catalog;
+pub mod i18n;
 pub mod installed;
 pub mod library;
 pub mod net;

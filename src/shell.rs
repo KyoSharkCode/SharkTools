@@ -29,6 +29,7 @@ impl Signals {
 mod imp {
     use super::*;
     use eframe::egui;
+    use sharktools::i18n::tr;
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
@@ -97,6 +98,9 @@ mod imp {
     /// The icon in the notification area, with its menu.
     pub struct Tray {
         icon: TrayIcon,
+        open: MenuItem,
+        check: MenuItem,
+        quit: MenuItem,
     }
 
     impl Tray {
@@ -107,9 +111,9 @@ mod imp {
             let icon = Icon::from_rgba(image.into_raw(), width, height).ok()?;
 
             let menu = Menu::new();
-            let open = MenuItem::new("Abrir SharkTools", true, None);
-            let check = MenuItem::new("Buscar actualizaciones", true, None);
-            let quit = MenuItem::new("Salir", true, None);
+            let open = MenuItem::new(tr("Abrir SharkTools", "Open SharkTools"), true, None);
+            let check = MenuItem::new(tr("Buscar actualizaciones", "Check for updates"), true, None);
+            let quit = MenuItem::new(tr("Salir", "Quit"), true, None);
             menu.append_items(&[&open, &check, &PredefinedMenuItem::separator(), &quit]).ok()?;
 
             let (open_id, check_id, quit_id) = (open.id().clone(), check.id().clone(), quit.id().clone());
@@ -147,11 +151,18 @@ mod imp {
                 .with_icon(icon)
                 .build()
                 .ok()?;
-            Some(Tray { icon })
+            Some(Tray { icon, open, check, quit })
         }
 
         pub fn set_tooltip(&self, text: &str) {
             let _ = self.icon.set_tooltip(Some(text));
+        }
+
+        /// Writes the menu again, after the language changed.
+        pub fn refresh_texts(&self) {
+            self.open.set_text(tr("Abrir SharkTools", "Open SharkTools"));
+            self.check.set_text(tr("Buscar actualizaciones", "Check for updates"));
+            self.quit.set_text(tr("Salir", "Quit"));
         }
     }
 
@@ -195,6 +206,8 @@ mod imp {
         }
 
         pub fn set_tooltip(&self, _text: &str) {}
+
+        pub fn refresh_texts(&self) {}
     }
 
     pub fn register_notifications(_icon_file: Option<&std::path::Path>) {}

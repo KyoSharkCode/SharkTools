@@ -7,6 +7,8 @@
 
 use serde::Deserialize;
 
+use crate::i18n::{language, Language};
+
 /// The GitHub account all applications and their installers come from.
 pub const OWNER: &str = "KyoSharkCode";
 /// The repository of SharkTools itself.
@@ -23,6 +25,30 @@ pub const EXTRA_SOURCES: [&str; 2] =
 /// applications (`%APPDATA%\KyoSumiVT`). Optional downloads only go in there.
 pub const DATA_FOLDER: &str = "KyoSumiVT";
 
+/// The English text if English is the language and there is one; the Spanish otherwise.
+fn pick<'a>(spanish: &'a str, english: &'a str) -> &'a str {
+    if language() == Language::English && !english.is_empty() {
+        english
+    } else {
+        spanish
+    }
+}
+
+/// The name of a category in the current language. The catalogue names them in
+/// Spanish; one this version does not know is shown as it comes.
+pub fn category_label(category: &str) -> &str {
+    let english = match category {
+        "Video" => "Video",
+        "Dibujo" => "Drawing",
+        "Imagen" => "Image",
+        "Animación" => "Animation",
+        "Audio" => "Audio",
+        "Utilidades" => "Utilities",
+        _ => "",
+    };
+    pick(category, english)
+}
+
 /// A choice of the installer (an Inno Setup task), offered when installing.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct InstallTask {
@@ -30,6 +56,8 @@ pub struct InstallTask {
     pub id: String,
     #[serde(rename = "nombre")]
     pub name: String,
+    #[serde(rename = "nombre_en", default)]
+    pub name_en: String,
     /// Whether it starts ticked.
     #[serde(rename = "marcada", default)]
     pub checked: bool,
@@ -44,6 +72,10 @@ pub struct Extra {
     pub name: String,
     #[serde(rename = "descripcion", default)]
     pub description: String,
+    #[serde(rename = "nombre_en", default)]
+    pub name_en: String,
+    #[serde(rename = "descripcion_en", default)]
+    pub description_en: String,
     pub url: String,
     /// Size in bytes.
     #[serde(rename = "tamano")]
@@ -57,7 +89,21 @@ pub struct Extra {
     pub checked: bool,
 }
 
+impl InstallTask {
+    pub fn label(&self) -> &str {
+        pick(&self.name, &self.name_en)
+    }
+}
+
 impl Extra {
+    pub fn label(&self) -> &str {
+        pick(&self.name, &self.name_en)
+    }
+
+    pub fn detail(&self) -> &str {
+        pick(&self.description, &self.description_en)
+    }
+
     fn check(&self, app: &str) -> Result<(), String> {
         let bad = |what: &str| Err(format!("{what} no válido en «{}» de «{app}»", self.id));
         if self.id.is_empty() || !self.id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) {
@@ -97,14 +143,26 @@ pub struct CatalogEntry {
     pub tagline: String,
     #[serde(rename = "descripcion", default)]
     pub description: String,
+    #[serde(rename = "lema_en", default)]
+    pub tagline_en: String,
+    #[serde(rename = "descripcion_en", default)]
+    pub description_en: String,
+    /// `proximamente` for an application announced but not out yet: it is shown,
+    /// and nothing else of it is needed.
+    #[serde(rename = "estado", default)]
+    pub state: String,
+    /// What the application is for (`Video`, `Dibujo`…): the filters of the library.
+    #[serde(rename = "categorias", default)]
+    pub categories: Vec<String>,
     /// Repository name under [`OWNER`]; its releases carry the installer.
+    #[serde(default)]
     pub repo: String,
     /// `AppId` of the Inno Setup installer, with braces: how Windows knows the
     /// application once installed.
-    #[serde(rename = "id_instalador")]
+    #[serde(rename = "id_instalador", default)]
     pub installer_id: String,
     /// The program to open, relative to the installation folder.
-    #[serde(rename = "ejecutable")]
+    #[serde(rename = "ejecutable", default)]
     pub executable: String,
     #[serde(default)]
     pub web: String,
@@ -136,6 +194,19 @@ impl CatalogEntry {
         Some([(value >> 16) as u8, (value >> 8) as u8, value as u8])
     }
 
+    /// Announced, but not out yet.
+    pub fn upcoming(&self) -> bool {
+        self.state == "proximamente"
+    }
+
+    pub fn tagline(&self) -> &str {
+        pick(&self.tagline, &self.tagline_en)
+    }
+
+    pub fn description(&self) -> &str {
+        pick(&self.description, &self.description_en)
+    }
+
     fn check(&self) -> Result<(), String> {
         let plain = |text: &str, extra: &str| {
             !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c))
@@ -145,6 +216,20 @@ impl CatalogEntry {
         }
         if self.name.trim().is_empty() {
             return Err(format!("«{}» no tiene nombre", self.id));
+        }
+        if !self.state.is_empty() && !self.upcoming() {
+            return Err(format!("estado no válido en «{}»", self.id));
+        }
+        let category = |name: &String| !name.is_empty() && name.chars().count() <= 24 && name.chars().all(char::is_alphabetic);
+        if !self.categories.iter().all(category) {
+            return Err(format!("categoría no válida en «{}»", self.id));
+        }
+        if !self.web.is_empty() && !self.web.starts_with("https://") {
+            return Err(format!("página web no válida en «{}»", self.id));
+        }
+        // Nothing of an upcoming application is installed: the rest does not apply.
+        if self.upcoming() {
+            return Ok(());
         }
         if !plain(&self.repo, "-_.") || self.repo.starts_with('.') {
             return Err(format!("repositorio no válido en «{}»", self.id));
@@ -223,7 +308,9 @@ mod tests {
     #[test]
     fn embedded_catalog_is_valid() {
         let catalog = embedded();
-        assert_eq!(catalog.apps.len(), 2);
+        assert_eq!(catalog.apps.len(), 6);
+        assert_eq!(catalog.apps.iter().filter(|app| app.upcoming()).count(), 4);
+        assert_eq!(catalog.apps[0].categories, ["Video"]);
         assert_eq!(catalog.apps[0].id, "sharkcut");
         assert_eq!(catalog.apps[0].rgb(), Some([0x3A, 0x7B, 0xD5]));
         assert_eq!(catalog.apps[1].executable, "SharkPaint.exe");
@@ -255,6 +342,24 @@ mod tests {
         assert!(parse(&extra(|e| e["tamano"] = 0.into())).is_err());
         assert!(parse(&extra(|e| e["id"] = "subtitulos-rapido".into())).is_err());
         assert!(parse(&entry(|app| app["tareas"][0]["id"] = "a\" /DIR=x".into())).is_err());
+    }
+
+    #[test]
+    fn upcoming_applications_need_only_a_name() {
+        let text = r#"{"version":1,"apps":[{"id":"futura","nombre":"Futura","estado":"proximamente","categorias":["Audio"]}]}"#;
+        assert!(parse(text).unwrap().apps[0].upcoming());
+        assert!(parse(&text.replace("proximamente", "otro")).is_err());
+        assert!(parse(&text.replace("Audio", "Aud io!")).is_err());
+        // Without that state, an application has to say where it installs from.
+        assert!(parse(&text.replace(r#""estado":"proximamente","#, "")).is_err());
+    }
+
+    #[test]
+    fn texts_follow_the_language() {
+        let app = &embedded().apps[1];
+        assert_eq!(app.tagline(), "Dibujo y pintura digital");
+        assert_eq!(category_label("Dibujo"), "Dibujo");
+        assert_eq!(pick("hola", ""), "hola");
     }
 
     #[test]

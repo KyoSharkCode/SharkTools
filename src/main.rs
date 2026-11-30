@@ -22,7 +22,7 @@ fn main() -> eframe::Result {
             .with_title("SharkTools")
             .with_app_id("sharktools")
             .with_icon(icon)
-            .with_inner_size([960.0, 660.0])
+            .with_inner_size([1000.0, 720.0])
             .with_min_inner_size([520.0, 480.0])
             .with_visible(!start_hidden),
         ..Default::default()

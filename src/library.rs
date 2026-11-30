@@ -5,6 +5,7 @@
 //! (network, installers) happens on other threads, which update the state and
 //! wake the interface up.
 
+use crate::i18n::{tr, trf};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -86,7 +87,7 @@ fn extra_present(data_root: Option<&PathBuf>, extra: &Extra) -> bool {
 
 impl AppState {
     fn new(entry: CatalogEntry, data_root: Option<&PathBuf>) -> Self {
-        let installed = installed::find(&entry.installer_id);
+        let installed = if entry.upcoming() { None } else { installed::find(&entry.installer_id) };
         let extras = entry
             .extras
             .iter()
@@ -183,9 +184,12 @@ pub fn announce(found: &[Found]) -> Option<(String, String)> {
     let names: Vec<String> = found.iter().map(|found| format!("{} {}", found.name, found.version)).collect();
     match names.as_slice() {
         [] => None,
-        [one] => Some(("Hay una actualización".into(), format!("{one} está disponible."))),
+        [one] => Some((tr("Hay una actualización", "There is an update").into(), trf("{} está disponible.", "{} is available.", &[one]))),
         [rest @ .., last] => {
-            Some(("Hay actualizaciones".into(), format!("{} y {last} están disponibles.", rest.join(", "))))
+            Some((
+                tr("Hay actualizaciones", "There are updates").into(),
+                trf("{} y {} están disponibles.", "{} and {} are available.", &[&rest.join(", "), last]),
+            ))
         }
     }
 }
@@ -195,9 +199,12 @@ pub fn announce_updated(updated: &[Found]) -> Option<(String, String)> {
     let names: Vec<String> = updated.iter().map(|found| format!("{} {}", found.name, found.version)).collect();
     match names.as_slice() {
         [] => None,
-        [one] => Some(("Aplicación actualizada".into(), format!("{one} ya está instalada."))),
+        [one] => Some((tr("Aplicación actualizada", "Application updated").into(), trf("{} ya está instalada.", "{} is now installed.", &[one]))),
         [rest @ .., last] => {
-            Some(("Aplicaciones actualizadas".into(), format!("{} y {last} ya están instaladas.", rest.join(", "))))
+            Some((
+                tr("Aplicaciones actualizadas", "Applications updated").into(),
+                trf("{} y {} ya están instaladas.", "{} and {} are now installed.", &[&rest.join(", "), last]),
+            ))
         }
     }
 }
@@ -296,7 +303,7 @@ impl Library {
             .cache_dir
             .as_ref()
             .map(|dir| dir.join("descargas"))
-            .ok_or_else(|| "No hay carpeta donde guardar la descarga.".to_string())
+            .ok_or_else(|| tr("No hay carpeta donde guardar la descarga.", "There is no folder to save the download in.").to_string())
     }
 
     /// Looks again at what is installed (an application may have been installed
@@ -305,7 +312,7 @@ impl Library {
         let mut changed = false;
         {
             let mut state = self.lock();
-            for app in state.apps.iter_mut().filter(|app| !app.busy()) {
+            for app in state.apps.iter_mut().filter(|app| !app.busy() && !app.entry.upcoming()) {
                 let installed = installed::find(&app.entry.installer_id);
                 if installed != app.installed {
                     app.installed = installed;
@@ -377,7 +384,8 @@ impl Library {
         self.refresh_catalog();
         self.refresh_installed();
 
-        let entries: Vec<CatalogEntry> = self.lock().apps.iter().map(|app| app.entry.clone()).collect();
+        let entries: Vec<CatalogEntry> =
+            self.lock().apps.iter().filter(|app| !app.entry.upcoming()).map(|app| app.entry.clone()).collect();
         let mut first_error = None;
         for entry in entries {
             match releases::latest(&self.inner.http, &self.inner.endpoints, &entry.repo) {
@@ -451,7 +459,8 @@ impl Library {
     fn begin(&self, id: &str, activity: Activity) -> Option<Arc<AtomicBool>> {
         let mut cancel = None;
         self.update(|state| {
-            if let Some(app) = state.apps.iter_mut().find(|app| app.entry.id == id && !app.busy()) {
+            let found = state.apps.iter_mut().find(|app| app.entry.id == id && !app.busy() && !app.entry.upcoming());
+            if let Some(app) = found {
                 app.activity = activity;
                 app.error = None;
                 app.cancel = Arc::default();
@@ -471,7 +480,7 @@ impl Library {
 
     /// The whole installation, waiting for each step. Public so it can be tested.
     pub fn install_blocking(&self, id: &str, cancel: &AtomicBool, tasks: Option<&[String]>) -> Result<(), String> {
-        let app = self.lock().app(id).cloned().ok_or("Esa aplicación ya no está en la biblioteca.")?;
+        let app = self.lock().app(id).cloned().ok_or_else(|| tr("Esa aplicación ya no está en la biblioteca.", "That application is no longer in the library.").to_string())?;
         // Never looked up (offline at the start, or installing straight away).
         let release = match app.latest.clone() {
             Some(release) => release,
@@ -482,19 +491,21 @@ impl Library {
                     app.unpublished = release.is_none();
                     app.latest = release.clone();
                 });
-                release.ok_or_else(|| format!("{} todavía no tiene ninguna versión publicada.", app.entry.name))?
+                release.ok_or_else(|| {
+                    trf("{} todavía no tiene ninguna versión publicada.", "{} has no published version yet.", &[&app.entry.name])
+                })?
             }
         };
         let installer = release
             .installer
             .as_ref()
-            .ok_or("Esta versión no trae instalador para Windows. Descárgala desde su página.")?;
+            .ok_or_else(|| tr("Esta versión no trae instalador para Windows. Descárgala desde su página.", "This version has no installer for Windows. Download it from its page.").to_string())?;
         let sha256 = installer
             .sha256
             .as_deref()
-            .ok_or("Esta versión no se puede comprobar desde aquí. Descárgala desde su página.")?;
+            .ok_or_else(|| tr("Esta versión no se puede comprobar desde aquí. Descárgala desde su página.", "This version cannot be verified from here. Download it from its page.").to_string())?;
         if app.executable().is_some_and(|exe| installed::is_running(&exe)) {
-            return Err(format!("Cierra {} antes de actualizarla.", app.entry.name));
+            return Err(trf("Cierra {} antes de actualizarla.", "Close {} before updating it.", &[&app.entry.name]));
         }
 
         let file = self.downloads_dir()?.join(&installer.name);
@@ -520,7 +531,7 @@ impl Library {
         let _ = std::fs::remove_file(&file);
         match installed::find(&app.entry.installer_id) {
             Some(_) => Ok(()),
-            None => Err("El instalador terminó, pero la aplicación no aparece instalada.".into()),
+            None => Err(tr("El instalador terminó, pero la aplicación no aparece instalada.", "The installer finished, but the application does not show as installed.").into()),
         }
     }
 
@@ -583,7 +594,7 @@ impl Library {
     }
 
     fn download_extra_blocking(&self, id: &str, extra: &Extra, cancel: &AtomicBool) -> Result<(), String> {
-        let path = extra_path(self.inner.data_root.as_ref(), extra).ok_or("No hay carpeta donde guardar la descarga.")?;
+        let path = extra_path(self.inner.data_root.as_ref(), extra).ok_or_else(|| tr("No hay carpeta donde guardar la descarga.", "There is no folder to save the download in.").to_string())?;
         let total = extra.size;
         let mut last = 0u64;
         self.inner
@@ -606,7 +617,7 @@ impl Library {
         let extra = self.lock().app(id).and_then(|app| app.entry.extras.iter().find(|e| e.id == extra_id).cloned());
         let Some(extra) = extra else { return };
         let result = match extra_path(self.inner.data_root.as_ref(), &extra) {
-            Some(path) if path.exists() => std::fs::remove_file(path).map_err(|error| format!("No se pudo quitar: {error}")),
+            Some(path) if path.exists() => std::fs::remove_file(path).map_err(|error| trf("No se pudo quitar: {}", "Could not remove it: {}", &[&error.to_string()])),
             _ => Ok(()),
         };
         self.update_extra(id, extra_id, |state| {
@@ -635,7 +646,7 @@ impl Library {
             let result = match app {
                 Some(app) => match &app.installed {
                     Some(_) if app.executable().is_some_and(|exe| installed::is_running(&exe)) => {
-                        Err(format!("Cierra {} antes de desinstalarla.", app.entry.name))
+                        Err(trf("Cierra {} antes de desinstalarla.", "Close {} before uninstalling it.", &[&app.entry.name]))
                     }
                     Some(installed) => installed::uninstall(&app.entry.installer_id, installed),
                     None => Ok(()),
@@ -651,7 +662,7 @@ impl Library {
         let Some(app) = self.lock().app(id).cloned() else { return };
         let result = match app.executable() {
             Some(executable) => installed::launch(&executable),
-            None => Err("La aplicación no está instalada.".into()),
+            None => Err(tr("La aplicación no está instalada.", "The application is not installed.").into()),
         };
         // The folder may be gone: look again so the card tells the truth.
         self.update_app(id, |app| {
@@ -699,11 +710,11 @@ impl Library {
         let installer = release
             .installer
             .as_ref()
-            .ok_or("Esta versión no trae instalador para Windows. Descárgala desde su página.")?;
+            .ok_or_else(|| tr("Esta versión no trae instalador para Windows. Descárgala desde su página.", "This version has no installer for Windows. Download it from its page.").to_string())?;
         let sha256 = installer
             .sha256
             .as_deref()
-            .ok_or("Esta versión no se puede comprobar desde aquí. Descárgala desde su página.")?;
+            .ok_or_else(|| tr("Esta versión no se puede comprobar desde aquí. Descárgala desde su página.", "This version cannot be verified from here. Download it from its page.").to_string())?;
         let file = self.downloads_dir()?.join(&installer.name);
         if net::file_sha256(&file).as_deref() == Some(sha256) {
             return Ok(file);
@@ -726,7 +737,7 @@ impl Library {
     /// Starts the downloaded installer of SharkTools. On success SharkTools has
     /// to close right away: the installer replaces it and opens it again.
     pub fn start_own_update(&self) -> Result<(), String> {
-        let file = self.lock().own.ready.clone().ok_or("La actualización aún no está descargada.")?;
+        let file = self.lock().own.ready.clone().ok_or_else(|| tr("La actualización aún no está descargada.", "The update is not downloaded yet.").to_string())?;
         let result = installed::start_installer(&file);
         if let Err(error) = &result {
             self.update(|state| state.own.error = Some(error.clone()));

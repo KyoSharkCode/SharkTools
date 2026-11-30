@@ -1,5 +1,6 @@
 //! The latest published version of an application (GitHub Releases).
 
+use crate::i18n::trf;
 use serde::Deserialize;
 
 use crate::catalog::OWNER;
@@ -103,7 +104,7 @@ impl std::fmt::Display for CheckError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             CheckError::Net(error) => error.fmt(f),
-            CheckError::Invalid(detail) => write!(f, "No se pudo leer la última versión ({detail})."),
+            CheckError::Invalid(detail) => write!(f, "{}", trf("No se pudo leer la última versión ({}).", "Could not read the latest version ({}).", &[detail])),
         }
     }
 }

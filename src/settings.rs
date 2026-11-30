@@ -5,11 +5,42 @@
 
 use std::path::PathBuf;
 
+use crate::i18n::{self, Language};
+
 /// Hours between two automatic searches for updates while SharkTools is open.
 pub const CHECK_INTERVAL_HOURS: u64 = 6;
 
+/// The language the user chose for the interface.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LanguageChoice {
+    /// The one of the system.
+    #[default]
+    Auto,
+    Spanish,
+    English,
+}
+
+impl LanguageChoice {
+    pub fn language(self) -> Language {
+        match self {
+            LanguageChoice::Auto => i18n::system_language(),
+            LanguageChoice::Spanish => Language::Spanish,
+            LanguageChoice::English => Language::English,
+        }
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            LanguageChoice::Auto => "auto",
+            LanguageChoice::Spanish => "es",
+            LanguageChoice::English => "en",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
+    pub language: LanguageChoice,
     /// Closing the window leaves SharkTools in the notification area.
     pub keep_in_background: bool,
     /// Look for updates on opening and every few hours.
@@ -25,7 +56,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { keep_in_background: true, auto_check: true, auto_update: true, notify: true, background_notice_shown: false }
+        Settings { language: LanguageChoice::Auto, keep_in_background: true, auto_check: true, auto_update: true, notify: true, background_notice_shown: false }
     }
 }
 
@@ -72,7 +103,8 @@ impl Settings {
     pub fn to_text(&self) -> String {
         let bit = |on: bool| if on { 1 } else { 0 };
         format!(
-            "segundo_plano={}\nbuscar_actualizaciones={}\nactualizar_solas={}\nnotificaciones={}\naviso_segundo_plano={}\n",
+            "idioma={}\nsegundo_plano={}\nbuscar_actualizaciones={}\nactualizar_solas={}\nnotificaciones={}\naviso_segundo_plano={}\n",
+            self.language.code(),
             bit(self.keep_in_background),
             bit(self.auto_check),
             bit(self.auto_update),
@@ -86,6 +118,14 @@ impl Settings {
         let mut settings = Settings::default();
         for line in text.lines() {
             let Some((key, value)) = line.split_once('=') else { continue };
+            if key.trim() == "idioma" {
+                settings.language = match value.trim() {
+                    "es" => LanguageChoice::Spanish,
+                    "en" => LanguageChoice::English,
+                    _ => LanguageChoice::Auto,
+                };
+                continue;
+            }
             let Some(on) = flag(value) else { continue };
             match key.trim() {
                 "segundo_plano" => settings.keep_in_background = on,
@@ -119,7 +159,7 @@ mod tests {
 
     #[test]
     fn settings_survive_a_round_trip() {
-        let settings = Settings { keep_in_background: false, auto_check: true, auto_update: false, notify: false, background_notice_shown: true };
+        let settings = Settings { language: LanguageChoice::English, keep_in_background: false, auto_check: true, auto_update: false, notify: false, background_notice_shown: true };
         assert_eq!(Settings::from_text(&settings.to_text()), settings);
     }
 

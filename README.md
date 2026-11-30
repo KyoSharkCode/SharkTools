@@ -16,7 +16,10 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 
 ## Qué hace
 
-- **Biblioteca.** Cada aplicación con su versión instalada y la última publicada.
+- **Biblioteca.** Cada aplicación con su versión instalada y la última publicada, con
+  filtros por categoría (Video, Dibujo, Imagen…) y uno de «Instaladas», desde el que
+  también se desinstalan. Las que están por llegar aparecen en «Próximamente».
+- **En español y en inglés.** Por defecto, el idioma de Windows; se cambia en Ajustes.
 - **Instalar y actualizar con un clic.** Descarga el instalador oficial de GitHub Releases,
   comprueba su tamaño y su huella SHA-256 y lo ejecuta. Nada se ejecuta sin comprobar.
 - **Actualizaciones.** Las busca al abrirse y cada 6 horas y, si quieres, las instala
@@ -38,6 +41,11 @@ así que reconoce igual una aplicación instalada o quitada a mano.
 Windows 10 u 11 de 64 bits. Descarga `SharkTools-X.Y.Z-Setup.exe` y ejecútalo; no pide
 permisos de administrador. Si Windows avisa («Windows protegió tu PC»), pulsa
 **Más información → Ejecutar de todas formas**: aún no tiene firma digital.
+
+## Apoyar el proyecto
+
+SharkTools y sus aplicaciones son gratis. Si te sirven, puedes apoyar su desarrollo en
+[Ko-fi](https://ko-fi.com/kyosumi).
 
 ## Privacidad
 
@@ -62,9 +70,20 @@ actualizaciones, así que **una aplicación nueva aparece sin publicar un SharkT
   "ejecutable": "bin\\SharkCut.exe",
   "web": "https://kyosharkcode.github.io/SharkCut/",
   "color": "#3A7BD5",
+  "categorias": ["Video"],
+  "lema_en": "Video editor for VODs and shorts",
+  "descripcion_en": "Card text in English.",
   "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkCut/main/src/app/icons/sharkcut.png"
 }
 ```
+
+Una aplicación anunciada que aún no ha salido solo necesita `id`, `nombre`, `categorias`,
+sus textos y `"estado": "proximamente"`. Al publicarla, se quita el estado y se añade el
+resto. Los textos `…_en` son la versión en inglés; si faltan, se muestra el español.
+
+Las opciones al instalar van en `tareas` (tareas del instalador de Inno Setup) y `extras`
+(descargas pesadas opcionales, con su tamaño, su SHA-256 y su destino dentro de
+`%APPDATA%\KyoSumiVT`); ver las de SharkCut en `catalogo.json`.
 
 Lo que tiene que cumplir la aplicación:
 
@@ -87,6 +106,7 @@ cargo run
 - `src/` — el núcleo (`catalog`, `releases`, `net`, `installed`, `library`) no dibuja nada y
   se prueba sin ventana; la interfaz (egui) está en `app.rs`, `widgets.rs` y `theme.rs`, y
   lo propio de Windows (bandeja, instancia única, notificaciones) en `shell.rs`.
+- Cada texto se escribe donde se usa, en los dos idiomas: `tr("Abrir", "Open")` (`i18n.rs`).
 - La interfaz sigue el tema «Marea Profunda» de SharkCut (`theme.rs` copia los valores de
   su `Theme.qml`).
 - `SHARKTOOLS_SERVIDOR=http://…` hace que SharkTools pregunte a otro servidor que responda

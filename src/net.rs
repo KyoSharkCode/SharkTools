@@ -1,5 +1,6 @@
 //! Talking to GitHub: small text requests and verified downloads.
 
+use crate::i18n::{tr, trf};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -72,13 +73,13 @@ impl std::fmt::Display for NetError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             NetError::Status(403 | 429) => {
-                write!(f, "GitHub pide esperar un rato antes de volver a preguntar. Inténtalo más tarde.")
+                write!(f, "{}", tr("GitHub pide esperar un rato antes de volver a preguntar. Inténtalo más tarde.", "GitHub asks to wait a while before asking again. Try later."))
             }
-            NetError::Status(code) => write!(f, "El servidor respondió con un error ({code})."),
-            NetError::Connection(_) => write!(f, "No se pudo conectar. ¿Hay conexión a internet?"),
-            NetError::Corrupt(detail) => write!(f, "La descarga no es correcta ({detail}). Inténtalo de nuevo."),
-            NetError::Disk(detail) => write!(f, "No se pudo guardar la descarga: {detail}"),
-            NetError::Cancelled => write!(f, "Descarga cancelada."),
+            NetError::Status(code) => write!(f, "{}", trf("El servidor respondió con un error ({}).", "The server answered with an error ({}).", &[&code.to_string()])),
+            NetError::Connection(_) => write!(f, "{}", tr("No se pudo conectar. ¿Hay conexión a internet?", "Could not connect. Is there an internet connection?")),
+            NetError::Corrupt(detail) => write!(f, "{}", trf("La descarga no es correcta ({}). Inténtalo de nuevo.", "The download is not right ({}). Try again.", &[detail])),
+            NetError::Disk(detail) => write!(f, "{}", trf("No se pudo guardar la descarga: {}", "Could not save the download: {}", &[detail])),
+            NetError::Cancelled => write!(f, "{}", tr("Descarga cancelada.", "Download cancelled.")),
         }
     }
 }
@@ -191,7 +192,7 @@ impl Http {
                 }
                 received += count as u64;
                 if received > size {
-                    return Err(NetError::Corrupt("pesa más de lo anunciado".into()));
+                    return Err(NetError::Corrupt(tr("pesa más de lo anunciado", "it is bigger than announced").into()));
                 }
                 hasher.update(&buffer[..count]);
                 file.write_all(&buffer[..count]).map_err(disk)?;
@@ -199,11 +200,11 @@ impl Http {
             }
             file.flush().map_err(disk)?;
             if received != size {
-                return Err(NetError::Corrupt("está incompleta".into()));
+                return Err(NetError::Corrupt(tr("está incompleta", "it is incomplete").into()));
             }
             let digest: String = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
             if !digest.eq_ignore_ascii_case(sha256) {
-                return Err(NetError::Corrupt("su huella no coincide".into()));
+                return Err(NetError::Corrupt(tr("su huella no coincide", "its fingerprint does not match").into()));
             }
             Ok(())
         })();

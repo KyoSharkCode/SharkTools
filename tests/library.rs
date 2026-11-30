@@ -321,5 +321,10 @@ fn updates_install_themselves_only_when_there_is_one() {
     let library = fixture.library("0.1.0");
     library.check();
     assert!(library.auto_update().is_empty(), "nothing installed, nothing to update");
+    // An upcoming application is only shown: it is never looked up nor installed.
+    let upcoming = library.snapshot().app("sharkvector").unwrap().clone();
+    assert!(upcoming.entry.upcoming() && !upcoming.unpublished && upcoming.latest.is_none());
+    library.install("sharkvector", Default::default());
+    assert!(!library.snapshot().app("sharkvector").unwrap().busy());
     assert!(!library.snapshot().app("sharkcut").unwrap().busy());
 }
