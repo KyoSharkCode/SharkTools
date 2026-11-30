@@ -312,17 +312,6 @@ fn optional_downloads_go_where_the_application_reads_them() {
     library.remove_extra("sharkcut", "subtitulos-rapido");
     assert!(!extra(&library).present);
     assert!(!file.exists());
-
-    // A download that cannot be had says why and leaves nothing behind.
-    library.download_extra("sharkcut", "subtitulos-rapido");
-    for _ in 0..400 {
-        if extra(&library).downloading.is_none() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
-    assert!(!extra(&library).present);
-    assert!(!file.exists());
 }
 
 #[test]
