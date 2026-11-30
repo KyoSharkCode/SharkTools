@@ -42,6 +42,13 @@ Windows 10 u 11 de 64 bits. Descarga `SharkTools-X.Y.Z-Setup.exe` y ejecútalo; 
 permisos de administrador. Si Windows avisa («Windows protegió tu PC»), pulsa
 **Más información → Ejecutar de todas formas**: aún no tiene firma digital.
 
+## Quién hace esto
+
+Soy KyoSumiVT: ideo, diseño y pruebo SharkTools y sus aplicaciones. No soy desarrolladora:
+todo está hecho con inteligencia artificial, con la ayuda de Zoe (Claude, de Anthropic). Las
+ideas, las decisiones y las pruebas son mías. El código es abierto: puedes revisarlo y, si
+algo falla, contármelo en un *issue*.
+
 ## Apoyar el proyecto
 
 SharkTools y sus aplicaciones son gratis. Si te sirven, puedes apoyar su desarrollo en

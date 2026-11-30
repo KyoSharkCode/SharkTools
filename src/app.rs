@@ -830,7 +830,7 @@ impl SharkToolsApp {
             }
 
             ui.add_space(CARD_GAP - 6.0);
-            widgets::panel(ui, vec2(width, 156.0), theme::BORDE, |ui| {
+            widgets::panel(ui, vec2(width, 262.0), theme::BORDE, |ui| {
                 ui.label(heading(tr("Acerca de", "About")));
                 ui.add_space(4.0);
                 ui.label(format!("SharkTools {} · © 2026 KyoSumiVT", self.library.own_version()));
@@ -840,6 +840,22 @@ impl SharkToolsApp {
                          versiones y descargar los instaladores, y a Hugging Face si pides el motor de subtítulos.",
                         "Free software under the GPL 3.0 licence. It collects no data: it only connects to GitHub to look \
                          for versions and download the installers, and to Hugging Face if you ask for the subtitle engine.",
+                    ))
+                    .wrap(),
+                );
+                ui.add_space(8.0);
+                let who = tr("Quién hace esto", "Who makes this");
+                ui.label(RichText::new(who).font(theme::bold(theme::TAM_TEXTO)).color(theme::TEXTO));
+                ui.add(
+                    egui::Label::new(tr(
+                        "Soy KyoSumiVT: ideo, diseño y pruebo SharkTools y sus aplicaciones. No soy desarrolladora: todo \
+                         está hecho con inteligencia artificial, con la ayuda de Zoe (Claude, de Anthropic). Las ideas, \
+                         las decisiones y las pruebas son mías. El código es abierto: puedes revisarlo y, si algo falla, \
+                         contármelo en GitHub.",
+                        "I am KyoSumiVT: I come up with, design and test SharkTools and its applications. I am not a \
+                         developer: everything is made with artificial intelligence, with the help of Zoe (Claude, by \
+                         Anthropic). The ideas, the decisions and the testing are mine. The code is open: you can read \
+                         it and, if something fails, tell me on GitHub.",
                     ))
                     .wrap(),
                 );
