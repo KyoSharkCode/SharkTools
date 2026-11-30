@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "sharkcut",
+      "nombre": "SharkCut",
+      "lema": "Editor de video para VODs y shorts",
+      "descripcion": "Edita VODs largos de stream y saca de ellos clips y shorts: subtítulos automáticos, transiciones con sonido, keyframes y exportación por la GPU.",
+      "repo": "SharkCut",
+      "id_instalador": "{8C1F3A52-6B7E-4E44-9B1E-5A2C7D3F9E10}",
+      "ejecutable": "bin\\SharkCut.exe",
+      "web": "https://kyosharkcode.github.io/SharkCut/",
+      "color": "#3A7BD5",
+      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkCut/main/src/app/icons/sharkcut.png"
+    },
+    {
+      "id": "sharkpaint",
+      "nombre": "SharkPaint",
+      "lema": "Dibujo y pintura digital",
+      "descripcion": "Pinta con pinceles sensibles a la presión, capas, máscaras y mezcla de color. Abre y exporta documentos de Photoshop e importa sus pinceles.",
+      "repo": "SharkPaint",
+      "id_instalador": "{054B618B-73DB-4F70-8833-4668CEAD79F2}",
+      "ejecutable": "SharkPaint.exe",
+      "web": "https://kyosharkcode.github.io/SharkPaint/",
+      "color": "#BDB0E6",
+      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkPaint/main/assets/icons/sharkpaint.png"
+    }
+  ]
+}

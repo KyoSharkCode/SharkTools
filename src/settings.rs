@@ -1,0 +1,116 @@
+//! Preferences kept between sessions, and the folders SharkTools uses.
+//!
+//! Stored as `clave=valor` lines in `ajustes.txt` inside the user's
+//! configuration folder (`%APPDATA%\SharkTools` on Windows).
+
+use std::path::PathBuf;
+
+/// Hours between two automatic searches for updates while SharkTools is open.
+pub const CHECK_INTERVAL_HOURS: u64 = 6;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    /// Closing the window leaves SharkTools in the notification area.
+    pub keep_in_background: bool,
+    /// Look for updates on opening and every few hours.
+    pub auto_check: bool,
+    /// Tell with a Windows notification when an update appears.
+    pub notify: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { keep_in_background: true, auto_check: true, notify: true }
+    }
+}
+
+fn base_dir(windows_var: &str, xdg_var: &str, home_fallback: &str) -> Option<PathBuf> {
+    if cfg!(windows) {
+        std::env::var_os(windows_var).map(PathBuf::from)
+    } else {
+        std::env::var_os(xdg_var)
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(home_fallback)))
+    }
+}
+
+/// SharkTools' own folder for settings, created on demand.
+pub fn config_dir() -> Option<PathBuf> {
+    let dir = base_dir("APPDATA", "XDG_CONFIG_HOME", ".config")?.join("SharkTools");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
+/// Folder for things that can be downloaded again: installers, icons, the
+/// last catalogue (`%LOCALAPPDATA%\SharkTools` on Windows).
+pub fn cache_dir() -> Option<PathBuf> {
+    let dir = base_dir("LOCALAPPDATA", "XDG_CACHE_HOME", ".cache")?.join("SharkTools");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
+fn flag(value: &str) -> Option<bool> {
+    match value.trim() {
+        "1" | "si" | "sí" => Some(true),
+        "0" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+impl Settings {
+    pub fn to_text(&self) -> String {
+        let bit = |on: bool| if on { 1 } else { 0 };
+        format!(
+            "segundo_plano={}\nbuscar_actualizaciones={}\nnotificaciones={}\n",
+            bit(self.keep_in_background),
+            bit(self.auto_check),
+            bit(self.notify)
+        )
+    }
+
+    /// Reads settings, ignoring lines it does not understand.
+    pub fn from_text(text: &str) -> Settings {
+        let mut settings = Settings::default();
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else { continue };
+            let Some(on) = flag(value) else { continue };
+            match key.trim() {
+                "segundo_plano" => settings.keep_in_background = on,
+                "buscar_actualizaciones" => settings.auto_check = on,
+                "notificaciones" => settings.notify = on,
+                _ => {}
+            }
+        }
+        settings
+    }
+
+    pub fn load() -> Settings {
+        config_dir()
+            .and_then(|dir| std::fs::read_to_string(dir.join("ajustes.txt")).ok())
+            .map(|text| Settings::from_text(&text))
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self) {
+        if let Some(dir) = config_dir() {
+            let _ = std::fs::write(dir.join("ajustes.txt"), self.to_text());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_survive_a_round_trip() {
+        let settings = Settings { keep_in_background: false, auto_check: true, notify: false };
+        assert_eq!(Settings::from_text(&settings.to_text()), settings);
+    }
+
+    #[test]
+    fn unknown_lines_keep_the_defaults() {
+        let settings = Settings::from_text("otra=1\nsegundo_plano=quizá\nnotificaciones=0\nsin igual");
+        assert_eq!(settings, Settings { notify: false, ..Settings::default() });
+    }
+}
