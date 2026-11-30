@@ -78,6 +78,19 @@
       "descripcion_en": "Paint with pressure-sensitive brushes, layers, masks and colour mixing. Opens and exports .psd documents and imports .abr brushes."
     },
     {
+      "id": "sharkstream",
+      "nombre": "SharkStream",
+      "estado": "proximamente",
+      "categorias": [
+        "Video"
+      ],
+      "lema": "Directos y streaming",
+      "descripcion": "La app de SharkTools para hacer tus directos. Está dando sus primeros pasos: pronto habrá más detalles.",
+      "lema_en": "Live streaming",
+      "descripcion_en": "The SharkTools app for your live streams. It is taking its first steps: more details soon.",
+      "color": "#E86A9A"
+    },
+    {
       "id": "sharkpicture",
       "nombre": "SharkPicture",
       "estado": "proximamente",
