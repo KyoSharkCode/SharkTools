@@ -230,6 +230,17 @@ pub struct Library {
     inner: Arc<Inner>,
 }
 
+/// How long a downloaded icon is used before asking for it again, in case the
+/// application changed it.
+pub const ICON_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// `sharkviewer-1a2b3c4d5e6f7a8b.png`: the application and its icon's address.
+fn icon_file_name(id: &str, url: &str) -> String {
+    // FNV-1a: stable between runs and versions, unlike the standard hasher.
+    let hash = url.bytes().fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3));
+    format!("{id}-{hash:016x}.png")
+}
+
 fn cached_catalog_name(own_version: &str) -> String {
     // One per version of SharkTools: a newer SharkTools starts from its own list.
     format!("catalogo-{own_version}.json")
@@ -757,18 +768,41 @@ impl Library {
     pub fn fetch_icon(&self, id: &str) -> Option<Vec<u8>> {
         const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
         let url = self.lock().app(id)?.entry.icon_url.clone();
-        let cached = self.inner.cache_dir.as_ref().map(|dir| dir.join("iconos").join(format!("{id}.png")));
-        if let Some(bytes) = cached.as_ref().and_then(|file| std::fs::read(file).ok()) {
-            if bytes.starts_with(PNG) {
-                return Some(bytes);
-            }
-        }
-        if url.is_empty() || !self.inner.endpoints.allows_download(&url) {
+        if url.is_empty() {
             return None;
         }
-        let bytes = self.inner.http.get_bytes(&url, 1024 * 1024).ok().filter(|bytes| bytes.starts_with(PNG))?;
-        if let Some(file) = cached {
-            let _ = file.parent().map(std::fs::create_dir_all);
+        // Named after the address too: a new address in the catalogue is a new icon.
+        let folder = self.inner.cache_dir.as_ref().map(|dir| dir.join("iconos"));
+        let cached = folder.as_ref().map(|folder| folder.join(icon_file_name(id, &url)));
+        let saved = cached.as_ref().and_then(|file| std::fs::read(file).ok()).filter(|bytes| bytes.starts_with(PNG));
+        let fresh = cached
+            .as_ref()
+            .and_then(|file| std::fs::metadata(file).and_then(|meta| meta.modified()).ok())
+            .and_then(|modified| SystemTime::now().duration_since(modified).ok())
+            .is_some_and(|age| age < ICON_MAX_AGE);
+        if saved.is_some() && fresh {
+            return saved;
+        }
+        // Without an answer, the saved one is still better than nothing.
+        if !self.inner.endpoints.allows_download(&url) {
+            return saved;
+        }
+        let Some(bytes) = self.inner.http.get_bytes(&url, 1024 * 1024).ok().filter(|bytes| bytes.starts_with(PNG)) else {
+            return saved;
+        };
+        if let (Some(folder), Some(file)) = (&folder, &cached) {
+            let _ = std::fs::create_dir_all(folder);
+            // The icons this application had before, at other addresses.
+            if let Ok(entries) = std::fs::read_dir(folder) {
+                let prefix = format!("{id}-");
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let old = name == format!("{id}.png") || (name.starts_with(&prefix) && name.ends_with(".png"));
+                    if old && entry.path() != *file {
+                        let _ = std::fs::remove_file(entry.path());
+                    }
+                }
+            }
             let _ = std::fs::write(file, &bytes);
         }
         Some(bytes)

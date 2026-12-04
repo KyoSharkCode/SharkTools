@@ -60,10 +60,14 @@ enum Dialog {
 }
 
 /// An icon that does not come inside SharkTools.
-enum RemoteIcon {
-    Loading,
-    Ready(Arc<[u8]>),
-    Missing,
+struct RemoteIcon {
+    /// The last one that arrived, if any.
+    bytes: Option<Arc<[u8]>>,
+    /// Changes with each new picture, so egui does not keep showing the old one.
+    generation: u32,
+    /// When it was last asked for; it is asked for again after a while.
+    asked: Option<Instant>,
+    loading: bool,
 }
 
 type IconInbox = Arc<Mutex<Vec<(String, Option<Vec<u8>>)>>>;
@@ -271,21 +275,29 @@ impl SharkToolsApp {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
 
-    fn remote_icon(&mut self, id: &str) -> Option<Arc<[u8]>> {
-        match self.icons.get(id) {
-            Some(RemoteIcon::Ready(bytes)) => return Some(bytes.clone()),
-            Some(_) => return None,
-            None => {}
-        }
-        self.icons.insert(id.to_string(), RemoteIcon::Loading);
-        let (library, inbox, id) = (self.library.clone(), self.icon_inbox.clone(), id.to_string());
-        std::thread::spawn(move || {
-            let bytes = library.fetch_icon(&id);
-            if let Ok(mut inbox) = inbox.lock() {
-                inbox.push((id, bytes));
-            }
+    fn remote_icon(&mut self, id: &str) -> Option<(Arc<[u8]>, u32)> {
+        let icon = self.icons.entry(id.to_string()).or_insert_with(|| RemoteIcon {
+            bytes: None,
+            generation: 0,
+            asked: None,
+            loading: false,
         });
-        None
+        // Without an icon yet (offline, say), it tries again sooner.
+        let wait = if icon.bytes.is_some() { library::ICON_MAX_AGE } else { Duration::from_secs(10 * 60) };
+        let due = icon.asked.is_none_or(|asked| asked.elapsed() >= wait);
+        if due && !icon.loading {
+            // Meanwhile, the one it already has stays on screen.
+            icon.loading = true;
+            icon.asked = Some(Instant::now());
+            let (library, inbox, id) = (self.library.clone(), self.icon_inbox.clone(), id.to_string());
+            std::thread::spawn(move || {
+                let bytes = library.fetch_icon(&id);
+                if let Ok(mut inbox) = inbox.lock() {
+                    inbox.push((id, bytes));
+                }
+            });
+        }
+        icon.bytes.clone().map(|bytes| (bytes, icon.generation))
     }
 
     // ---- Top and bottom bars ----
@@ -496,7 +508,9 @@ impl SharkToolsApp {
             _ if app.entry.icon_url.is_empty() => None,
             id => self
                 .remote_icon(id)
-                .map(|bytes| egui::Image::from_bytes(format!("bytes://icono-{id}.png"), egui::load::Bytes::Shared(bytes))),
+                .map(|(bytes, generation)| {
+                    egui::Image::from_bytes(format!("bytes://icono-{id}-{generation}.png"), egui::load::Bytes::Shared(bytes))
+                }),
         };
         match image {
             Some(image) => {
@@ -1158,8 +1172,17 @@ impl eframe::App for SharkToolsApp {
 
         if let Ok(mut inbox) = self.icon_inbox.lock() {
             for (id, bytes) in inbox.drain(..) {
-                let icon = bytes.map_or(RemoteIcon::Missing, |bytes| RemoteIcon::Ready(bytes.into()));
-                self.icons.insert(id, icon);
+                let Some(icon) = self.icons.get_mut(&id) else { continue };
+                icon.loading = false;
+                // Nothing new (offline, or no icon): what was there stays.
+                let Some(bytes) = bytes else { continue };
+                if icon.bytes.as_deref() != Some(bytes.as_slice()) {
+                    if icon.generation > 0 {
+                        ctx.forget_image(&format!("bytes://icono-{id}-{}.png", icon.generation));
+                    }
+                    icon.bytes = Some(bytes.into());
+                    icon.generation += 1;
+                }
             }
         }
 
