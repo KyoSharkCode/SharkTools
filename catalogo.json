@@ -78,17 +78,43 @@
       "descripcion_en": "Paint with pressure-sensitive brushes, layers, masks and colour mixing. Opens and exports .psd documents and imports .abr brushes."
     },
     {
+      "id": "sharkviewer",
+      "nombre": "SharkViewer",
+      "lema": "Tu capturadora en pantalla",
+      "descripcion": "Ve y juega lo que entra por tu capturadora o cámara con el mínimo retraso, sin abrir OBS. Con su sonido, grabación y reconexión automática.",
+      "repo": "SharkViewer",
+      "id_instalador": "{C3794F28-84A7-48B8-8FE7-5E7473419F72}",
+      "ejecutable": "SharkViewer.exe",
+      "web": "https://kyosharkcode.github.io/SharkViewer/",
+      "color": "#BDB0E6",
+      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkViewer/main/assets/icons/sharkviewer.png",
+      "tareas": [
+        {
+          "id": "escritorio",
+          "nombre": "Crear un acceso directo en el escritorio",
+          "marcada": true,
+          "nombre_en": "Create a desktop shortcut"
+        }
+      ],
+      "categorias": [
+        "Video"
+      ],
+      "lema_en": "Your capture card on screen",
+      "descripcion_en": "Watch and play what comes in through your capture card or camera with minimal delay, without opening OBS. With its sound, recording and automatic reconnection."
+    },
+    {
       "id": "sharkstream",
       "nombre": "SharkStream",
       "estado": "proximamente",
       "categorias": [
-        "Video"
+        "Streaming"
       ],
-      "lema": "Directos y streaming",
-      "descripcion": "La app de SharkTools para hacer tus directos. Está dando sus primeros pasos: pronto habrá más detalles.",
-      "lema_en": "Live streaming",
-      "descripcion_en": "The SharkTools app for your live streams. It is taking its first steps: more details soon.",
-      "color": "#E86A9A"
+      "lema": "Directos y grabación",
+      "descripcion": "Transmite en directo y graba, pensada para VTubers: tu avatar entra por Spout2 y una misma escena sirve en horizontal y en vertical.",
+      "lema_en": "Live streaming and recording",
+      "descripcion_en": "Stream live and record, made for VTubers: your avatar comes in through Spout2 and one scene works both horizontal and vertical.",
+      "color": "#F25C7A",
+      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkStream/main/assets/icons/sharkstream.png"
     },
     {
       "id": "sharkpicture",

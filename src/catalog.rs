@@ -42,6 +42,7 @@ pub fn category_label(category: &str) -> &str {
         "Dibujo" => "Drawing",
         "Imagen" => "Image",
         "Animación" => "Animation",
+        "Streaming" => "Streaming",
         "Audio" => "Audio",
         "Utilidades" => "Utilities",
         _ => "",
@@ -308,7 +309,7 @@ mod tests {
     #[test]
     fn embedded_catalog_is_valid() {
         let catalog = embedded();
-        assert_eq!(catalog.apps.len(), 7);
+        assert_eq!(catalog.apps.len(), 8);
         assert_eq!(catalog.apps.iter().filter(|app| app.upcoming()).count(), 5);
         assert_eq!(catalog.apps[0].categories, ["Video"]);
         assert_eq!(catalog.apps[0].id, "sharkcut");

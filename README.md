@@ -14,6 +14,8 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 | --- | --- |
 | [SharkCut](https://github.com/KyoSharkCode/SharkCut) | Editor de video para VODs largos de stream, clips y shorts. |
 | [SharkPaint](https://github.com/KyoSharkCode/SharkPaint) | Dibujo y pintura digital. |
+| [SharkViewer](https://github.com/KyoSharkCode/SharkViewer) | Tu capturadora o cámara en pantalla, con el mínimo retraso y sin abrir OBS. |
+| [SharkStream](https://github.com/KyoSharkCode/SharkStream) | Directos y grabación para VTubers (próximamente). |
 
 ## Qué hace
 
