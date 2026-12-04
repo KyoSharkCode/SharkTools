@@ -13,9 +13,9 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 | Aplicación | Qué es |
 | --- | --- |
 | [SharkCut](https://github.com/KyoSharkCode/SharkCut) | Editor de video para VODs largos de stream, clips y shorts. |
-| [SharkPaint](https://github.com/KyoSharkCode/SharkPaint) | Dibujo y pintura digital. |
+| [SharkPaint](https://github.com/KyoSharkCode/SharkPaint) | Dibujo y pintura digital (acceso anticipado). |
 | [SharkViewer](https://github.com/KyoSharkCode/SharkViewer) | Tu capturadora o cámara en pantalla, con el mínimo retraso y sin abrir OBS. |
-| [SharkStream](https://github.com/KyoSharkCode/SharkStream) | Directos y grabación para VTubers (próximamente). |
+| [SharkStream](https://github.com/KyoSharkCode/SharkStream) | Directos y grabación para VTubers (acceso anticipado). |
 
 ## Qué hace
 
@@ -101,6 +101,9 @@ actualizaciones, así que **una aplicación nueva aparece sin publicar un SharkT
 Una aplicación anunciada que aún no ha salido solo necesita `id`, `nombre`, `categorias`,
 sus textos y `"estado": "proximamente"`. Al publicarla, se quita el estado y se añade el
 resto. Los textos `…_en` son la versión en inglés; si faltan, se muestra el español.
+Una aplicación que ya se puede instalar pero sigue en desarrollo lleva
+`"acceso_anticipado": true`, y SharkTools la marca como «Acceso anticipado» (las versiones
+anteriores a la 0.1.1 ignoran el campo).
 
 Las opciones al instalar van en `tareas` (tareas del instalador de Inno Setup) y `extras`
 (descargas pesadas opcionales, con su tamaño, su SHA-256 y su destino dentro de

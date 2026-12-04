@@ -99,7 +99,7 @@
   .apoyo p { color: var(--espuma); font-size: 15px; margin: 0 0 22px; }
   .boton.oro { background: var(--oro); }
   /* Las aplicaciones de la suite */
-  .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 26px; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 26px; }
   .app { display: block; text-decoration: none; background: var(--pegatina); border-radius: 22px; padding: 20px;
     box-shadow: 0 0 0 4px #fff, 0 0 0 8px var(--abisal), 0 8px 0 8px var(--abisal);
     transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
@@ -112,6 +112,9 @@
   .app .tipo { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 1.5px;
     text-transform: uppercase; color: var(--bioluz); }
   .app p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--espuma); }
+  .app .anticipado { display: inline-block; margin-top: 4px; padding: 2px 9px; border-radius: 999px;
+    border: 2px solid var(--lavanda); font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 10px;
+    letter-spacing: 1px; text-transform: uppercase; color: var(--lavanda); }
   .app .ir { display: inline-block; margin-top: 10px; font-size: 14px; color: var(--bioluz); }
   .app.pronto { box-shadow: 0 0 0 3px var(--indigo); background: rgba(15, 26, 74, .6); padding: 16px 18px; }
   .app.pronto h3 { font-size: 16px; color: var(--espuma); }
@@ -179,7 +182,7 @@
     </a>
     <a class="app" href="https://kyosharkcode.github.io/SharkPaint/">
       <div class="app-cabecera"><img src="sharkpaint.png" alt="">
-        <div><span class="tipo">Dibujo</span><h3>SharkPaint</h3></div></div>
+        <div><span class="tipo">Dibujo</span><h3>SharkPaint</h3><span class="anticipado">Acceso anticipado</span></div></div>
       <p>Pinta con pinceles sensibles a la presión, capas, máscaras y mezcla de color. Abre y exporta documentos .psd e importa pinceles .abr.</p>
       <span class="ir">Conocer SharkPaint →</span>
     </a>
@@ -189,15 +192,16 @@
       <p>Ve y juega lo que entra por tu capturadora o cámara con el mínimo retraso, sin abrir OBS. Con su sonido, grabación y reconexión automática.</p>
       <span class="ir">Conocer SharkViewer →</span>
     </a>
+    <a class="app" href="https://kyosharkcode.github.io/SharkStream/">
+      <div class="app-cabecera"><img src="sharkstream.png" alt="">
+        <div><span class="tipo">Streaming</span><h3>SharkStream</h3><span class="anticipado">Acceso anticipado</span></div></div>
+      <p>Transmite en directo y graba, pensada para VTubers: tu avatar entra por Spout2 y una misma escena sirve en horizontal y en vertical.</p>
+      <span class="ir">Conocer SharkStream →</span>
+    </a>
   </div>
 
   <h2 class="menor">Próximamente 🌙</h2>
   <div class="apps cuatro">
-    <div class="app pronto">
-      <div class="app-cabecera"><img src="sharkstream.png" alt="">
-        <div><span class="tipo">Streaming</span><h3>SharkStream</h3></div></div>
-      <p>Transmite en directo y graba, pensada para VTubers: tu avatar entra por Spout2 y una misma escena sirve en horizontal y en vertical.</p>
-    </div>
     <div class="app pronto">
       <div class="app-cabecera"><div class="app-inicial">P</div>
         <div><span class="tipo">Imagen</span><h3>SharkPicture</h3></div></div>

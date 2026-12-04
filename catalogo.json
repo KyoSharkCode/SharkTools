@@ -55,6 +55,7 @@
     {
       "id": "sharkpaint",
       "nombre": "SharkPaint",
+      "acceso_anticipado": true,
       "lema": "Dibujo y pintura digital",
       "descripcion": "Pinta con pinceles sensibles a la presión, capas, máscaras y mezcla de color. Abre y exporta documentos .psd e importa pinceles .abr.",
       "repo": "SharkPaint",
@@ -105,16 +106,28 @@
     {
       "id": "sharkstream",
       "nombre": "SharkStream",
-      "estado": "proximamente",
+      "acceso_anticipado": true,
+      "lema": "Directos y grabación",
+      "descripcion": "Transmite en directo y graba, pensada para VTubers: tu avatar entra por Spout2 y una misma escena sirve en horizontal y en vertical.",
+      "repo": "SharkStream",
+      "id_instalador": "{6C724651-FB0A-4785-8A0A-A80AEDA8DAEF}",
+      "ejecutable": "bin\\64bit\\SharkStream.exe",
+      "web": "https://kyosharkcode.github.io/SharkStream/",
+      "color": "#F25C7A",
+      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkStream/main/assets/icons/sharkstream.png",
+      "tareas": [
+        {
+          "id": "escritorio",
+          "nombre": "Crear un acceso directo en el escritorio",
+          "marcada": true,
+          "nombre_en": "Create a desktop shortcut"
+        }
+      ],
       "categorias": [
         "Streaming"
       ],
-      "lema": "Directos y grabación",
-      "descripcion": "Transmite en directo y graba, pensada para VTubers: tu avatar entra por Spout2 y una misma escena sirve en horizontal y en vertical.",
       "lema_en": "Live streaming and recording",
-      "descripcion_en": "Stream live and record, made for VTubers: your avatar comes in through Spout2 and one scene works both horizontal and vertical.",
-      "color": "#F25C7A",
-      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkStream/main/assets/icons/sharkstream.png"
+      "descripcion_en": "Stream live and record, made for VTubers: your avatar comes in through Spout2 and one scene works both horizontal and vertical."
     },
     {
       "id": "sharkpicture",

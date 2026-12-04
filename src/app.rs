@@ -563,7 +563,16 @@ impl SharkToolsApp {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     let name_color = if upcoming { theme::TEXTO_SECUNDARIO } else { theme::TEXTO };
-                    ui.label(RichText::new(&app.entry.name).font(theme::bold(18.0)).color(name_color));
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        ui.label(RichText::new(&app.entry.name).font(theme::bold(18.0)).color(name_color));
+                        if app.entry.early_access {
+                            widgets::chip(ui, tr("Acceso anticipado", "Early access"), theme::ANTICIPADO).on_hover_text(tr(
+                                "Ya se puede usar, pero sigue en desarrollo: puede cambiar y tener fallos.",
+                                "It can be used already, but it is still in development: it may change and have bugs.",
+                            ));
+                        }
+                    });
                     if !app.entry.tagline().is_empty() {
                         ui.add(egui::Label::new(RichText::new(app.entry.tagline()).color(theme::TEXTO_SECUNDARIO)).truncate());
                     }

@@ -152,6 +152,10 @@ pub struct CatalogEntry {
     /// and nothing else of it is needed.
     #[serde(rename = "estado", default)]
     pub state: String,
+    /// Out, but still in early access: it may change and have rough edges. A field
+    /// of its own (not a `estado`) so that older versions simply ignore it.
+    #[serde(rename = "acceso_anticipado", default)]
+    pub early_access: bool,
     /// What the application is for (`Video`, `Dibujo`…): the filters of the library.
     #[serde(rename = "categorias", default)]
     pub categories: Vec<String>,
@@ -310,11 +314,13 @@ mod tests {
     fn embedded_catalog_is_valid() {
         let catalog = embedded();
         assert_eq!(catalog.apps.len(), 8);
-        assert_eq!(catalog.apps.iter().filter(|app| app.upcoming()).count(), 5);
+        assert_eq!(catalog.apps.iter().filter(|app| app.upcoming()).count(), 4);
         assert_eq!(catalog.apps[0].categories, ["Video"]);
         assert_eq!(catalog.apps[0].id, "sharkcut");
         assert_eq!(catalog.apps[0].rgb(), Some([0x3A, 0x7B, 0xD5]));
         assert_eq!(catalog.apps[1].executable, "SharkPaint.exe");
+        let early: Vec<&str> = catalog.apps.iter().filter(|app| app.early_access).map(|app| app.id.as_str()).collect();
+        assert_eq!(early, ["sharkpaint", "sharkstream"]);
     }
 
     #[test]
