@@ -13,7 +13,9 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 | Aplicación | Qué es |
 | --- | --- |
 | [SharkCut](https://github.com/KyoSharkCode/SharkCut) | Editor de video para VODs largos de stream, clips y shorts. |
-| [SharkPaint](https://github.com/KyoSharkCode/SharkPaint) | Dibujo y pintura digital. |
+| [SharkPaint](https://github.com/KyoSharkCode/SharkPaint) | Dibujo y pintura digital (acceso anticipado). |
+| [SharkViewer](https://github.com/KyoSharkCode/SharkViewer) | Tu capturadora o cámara en pantalla, con el mínimo retraso y sin abrir OBS. |
+| [SharkStream](https://github.com/KyoSharkCode/SharkStream) | Directos y grabación para VTubers (acceso anticipado). |
 
 ## Qué hace
 
@@ -26,7 +28,8 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 - **Actualizaciones.** Las busca al abrirse y cada 6 horas y, si quieres, las instala
   sola (una aplicación abierta se deja para cuando la cierres). Avisa con una
   notificación de Windows.
-- **Opciones al instalar.** Antes de instalar se elige qué más traer: el acceso directo
+- **Opciones al instalar.** Antes de instalar se elige si es solo para ti o para todos
+  los usuarios del equipo y qué más traer: el acceso directo
   del escritorio o las descargas pesadas que la aplicación pediría después, como el
   motor de subtítulos de SharkCut. Lo que no se descargue entonces queda en «Componentes».
 - **Segundo plano, si quieres.** Al cerrar la ventana se queda en el área de notificaciones
@@ -98,6 +101,9 @@ actualizaciones, así que **una aplicación nueva aparece sin publicar un SharkT
 Una aplicación anunciada que aún no ha salido solo necesita `id`, `nombre`, `categorias`,
 sus textos y `"estado": "proximamente"`. Al publicarla, se quita el estado y se añade el
 resto. Los textos `…_en` son la versión en inglés; si faltan, se muestra el español.
+Una aplicación que ya se puede instalar pero sigue en desarrollo lleva
+`"acceso_anticipado": true`, y SharkTools la marca como «Acceso anticipado» (las versiones
+anteriores a la 0.1.1 ignoran el campo).
 
 Las opciones al instalar van en `tareas` (tareas del instalador de Inno Setup) y `extras`
 (descargas pesadas opcionales, con su tamaño, su SHA-256 y su destino dentro de

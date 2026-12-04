@@ -26,6 +26,8 @@ const CARD_MIN_WIDTH: f32 = 360.0;
 const CARD_GAP: f32 = 8.0;
 /// Height of the row of buttons at the bottom of a card.
 const ACTIONS_HEIGHT: f32 = 32.0;
+/// Key, among the choices of the installation dialog, of "for every user".
+const ALL_USERS: &str = "todos";
 /// Where to support the project.
 const KOFI: &str = "https://ko-fi.com/kyosumi";
 
@@ -58,10 +60,14 @@ enum Dialog {
 }
 
 /// An icon that does not come inside SharkTools.
-enum RemoteIcon {
-    Loading,
-    Ready(Arc<[u8]>),
-    Missing,
+struct RemoteIcon {
+    /// The last one that arrived, if any.
+    bytes: Option<Arc<[u8]>>,
+    /// Changes with each new picture, so egui does not keep showing the old one.
+    generation: u32,
+    /// When it was last asked for; it is asked for again after a while.
+    asked: Option<Instant>,
+    loading: bool,
 }
 
 type IconInbox = Arc<Mutex<Vec<(String, Option<Vec<u8>>)>>>;
@@ -269,21 +275,29 @@ impl SharkToolsApp {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
 
-    fn remote_icon(&mut self, id: &str) -> Option<Arc<[u8]>> {
-        match self.icons.get(id) {
-            Some(RemoteIcon::Ready(bytes)) => return Some(bytes.clone()),
-            Some(_) => return None,
-            None => {}
-        }
-        self.icons.insert(id.to_string(), RemoteIcon::Loading);
-        let (library, inbox, id) = (self.library.clone(), self.icon_inbox.clone(), id.to_string());
-        std::thread::spawn(move || {
-            let bytes = library.fetch_icon(&id);
-            if let Ok(mut inbox) = inbox.lock() {
-                inbox.push((id, bytes));
-            }
+    fn remote_icon(&mut self, id: &str) -> Option<(Arc<[u8]>, u32)> {
+        let icon = self.icons.entry(id.to_string()).or_insert_with(|| RemoteIcon {
+            bytes: None,
+            generation: 0,
+            asked: None,
+            loading: false,
         });
-        None
+        // Without an icon yet (offline, say), it tries again sooner.
+        let wait = if icon.bytes.is_some() { library::ICON_MAX_AGE } else { Duration::from_secs(10 * 60) };
+        let due = icon.asked.is_none_or(|asked| asked.elapsed() >= wait);
+        if due && !icon.loading {
+            // Meanwhile, the one it already has stays on screen.
+            icon.loading = true;
+            icon.asked = Some(Instant::now());
+            let (library, inbox, id) = (self.library.clone(), self.icon_inbox.clone(), id.to_string());
+            std::thread::spawn(move || {
+                let bytes = library.fetch_icon(&id);
+                if let Ok(mut inbox) = inbox.lock() {
+                    inbox.push((id, bytes));
+                }
+            });
+        }
+        icon.bytes.clone().map(|bytes| (bytes, icon.generation))
     }
 
     // ---- Top and bottom bars ----
@@ -494,7 +508,9 @@ impl SharkToolsApp {
             _ if app.entry.icon_url.is_empty() => None,
             id => self
                 .remote_icon(id)
-                .map(|bytes| egui::Image::from_bytes(format!("bytes://icono-{id}.png"), egui::load::Bytes::Shared(bytes))),
+                .map(|(bytes, generation)| {
+                    egui::Image::from_bytes(format!("bytes://icono-{id}-{generation}.png"), egui::load::Bytes::Shared(bytes))
+                }),
         };
         match image {
             Some(image) => {
@@ -547,7 +563,16 @@ impl SharkToolsApp {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     let name_color = if upcoming { theme::TEXTO_SECUNDARIO } else { theme::TEXTO };
-                    ui.label(RichText::new(&app.entry.name).font(theme::bold(18.0)).color(name_color));
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        ui.label(RichText::new(&app.entry.name).font(theme::bold(18.0)).color(name_color));
+                        if app.entry.early_access {
+                            widgets::chip(ui, tr("Acceso anticipado", "Early access"), theme::ANTICIPADO).on_hover_text(tr(
+                                "Ya se puede usar, pero sigue en desarrollo: puede cambiar y tener fallos.",
+                                "It can be used already, but it is still in development: it may change and have bugs.",
+                            ));
+                        }
+                    });
                     if !app.entry.tagline().is_empty() {
                         ui.add(egui::Label::new(RichText::new(app.entry.tagline()).color(theme::TEXTO_SECUNDARIO)).truncate());
                     }
@@ -801,8 +826,8 @@ impl SharkToolsApp {
                     ui,
                     tr("Actualizar las aplicaciones automáticamente", "Update the applications automatically"),
                     tr(
-                        "Instala las versiones nuevas al encontrarlas. Una aplicación abierta se deja para cuando la cierres.",
-                        "Installs new versions as they are found. An open application is left for when you close it.",
+                        "Instala las versiones nuevas al encontrarlas. Las abiertas esperan a que las cierres; las instaladas para todos los usuarios, a que lo pidas.",
+                        "Installs new versions as they are found. Open ones wait until you close them; those installed for every user, until you ask.",
                     ),
                     &mut settings.auto_update,
                     settings.auto_check,
@@ -884,15 +909,11 @@ impl SharkToolsApp {
     // ---- Dialogs ----
 
     fn open_install_dialog(&mut self, app: &AppState) {
-        // Nothing to choose: install straight away.
-        if app.entry.tasks.is_empty() && app.entry.extras.is_empty() {
-            self.library.install(&app.entry.id, InstallChoices::default());
-            return;
-        }
         self.picks.clear();
         for task in &app.entry.tasks {
             self.picks.insert(format!("tarea:{}", task.id), task.checked);
         }
+        self.picks.insert(ALL_USERS.to_string(), false);
         for (extra, state) in app.entry.extras.iter().zip(&app.extras) {
             self.picks.insert(format!("extra:{}", extra.id), extra.checked && !state.present);
         }
@@ -931,6 +952,17 @@ impl SharkToolsApp {
             let on = self.picks.entry(format!("tarea:{}", task.id)).or_default();
             Self::option_row(ui, on, true, task.label(), "");
         }
+        let everyone = self.picks.entry(ALL_USERS.to_string()).or_default();
+        Self::option_row(
+            ui,
+            everyone,
+            true,
+            tr("Instalar para todos los usuarios del equipo", "Install for every user of this computer"),
+            tr(
+                "Pide permiso de administrador ahora y en cada actualización, que entonces no se instala sola. Sin esto, se instala solo para ti.",
+                "Asks for an administrator now and on every update, which then does not install by itself. Without this, it is installed only for you.",
+            ),
+        );
         if !app.entry.extras.is_empty() {
             ui.add_space(2.0);
             let title = tr("DESCARGAS OPCIONALES", "OPTIONAL DOWNLOADS");
@@ -961,7 +993,8 @@ impl SharkToolsApp {
                 let picked = |key: String| self.picks.get(&key).copied().unwrap_or(false);
                 let tasks = app.entry.tasks.iter().filter(|t| picked(format!("tarea:{}", t.id))).map(|t| t.id.clone());
                 let extras = app.entry.extras.iter().filter(|e| picked(format!("extra:{}", e.id))).map(|e| e.id.clone());
-                let choices = InstallChoices { tasks: Some(tasks.collect()), extras: extras.collect() };
+                let all_users = Some(picked(ALL_USERS.to_string()));
+                let choices = InstallChoices { tasks: Some(tasks.collect()), extras: extras.collect(), all_users };
                 self.library.install(&app.entry.id, choices);
                 *close = true;
             }
@@ -1148,8 +1181,17 @@ impl eframe::App for SharkToolsApp {
 
         if let Ok(mut inbox) = self.icon_inbox.lock() {
             for (id, bytes) in inbox.drain(..) {
-                let icon = bytes.map_or(RemoteIcon::Missing, |bytes| RemoteIcon::Ready(bytes.into()));
-                self.icons.insert(id, icon);
+                let Some(icon) = self.icons.get_mut(&id) else { continue };
+                icon.loading = false;
+                // Nothing new (offline, or no icon): what was there stays.
+                let Some(bytes) = bytes else { continue };
+                if icon.bytes.as_deref() != Some(bytes.as_slice()) {
+                    if icon.generation > 0 {
+                        ctx.forget_image(&format!("bytes://icono-{id}-{}.png", icon.generation));
+                    }
+                    icon.bytes = Some(bytes.into());
+                    icon.generation += 1;
+                }
             }
         }
 

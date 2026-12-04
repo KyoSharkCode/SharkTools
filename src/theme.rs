@@ -23,6 +23,8 @@ pub const ACENTO: Color32 = Color32::from_rgb(0x4F, 0xC3, 0xD1);
 
 // States.
 pub const AVISO: Color32 = Color32::from_rgb(0xE0, 0xB4, 0x40);
+/// Applications in early access.
+pub const ANTICIPADO: Color32 = Color32::from_rgb(0xBD, 0xB0, 0xE6);
 pub const ERROR: Color32 = Color32::from_rgb(0xD0, 0x46, 0x5F);
 
 // Measures.

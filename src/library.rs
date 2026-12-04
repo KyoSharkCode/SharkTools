@@ -53,6 +53,9 @@ pub struct InstallChoices {
     pub tasks: Option<Vec<String>>,
     /// Identifiers of the optional downloads to fetch once installed.
     pub extras: Vec<String>,
+    /// For every user of the computer or only for this one; `None` leaves it
+    /// to the installer (an update keeps how it was installed).
+    pub all_users: Option<bool>,
 }
 
 #[derive(Clone, Debug)]
@@ -225,6 +228,17 @@ struct Inner {
 #[derive(Clone)]
 pub struct Library {
     inner: Arc<Inner>,
+}
+
+/// How long a downloaded icon is used before asking for it again, in case the
+/// application changed it.
+pub const ICON_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// `sharkviewer-1a2b3c4d5e6f7a8b.png`: the application and its icon's address.
+fn icon_file_name(id: &str, url: &str) -> String {
+    // FNV-1a: stable between runs and versions, unlike the standard hasher.
+    let hash = url.bytes().fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3));
+    format!("{id}-{hash:016x}.png")
 }
 
 fn cached_catalog_name(own_version: &str) -> String {
@@ -444,7 +458,7 @@ impl Library {
         let library = self.clone();
         let id = id.to_string();
         std::thread::spawn(move || {
-            let result = library.install_blocking(&id, &cancel, choices.tasks.as_deref());
+            let result = library.install_blocking(&id, &cancel, &choices);
             let installed = result.is_ok();
             library.finish(&id, result);
             if installed {
@@ -479,7 +493,7 @@ impl Library {
     }
 
     /// The whole installation, waiting for each step. Public so it can be tested.
-    pub fn install_blocking(&self, id: &str, cancel: &AtomicBool, tasks: Option<&[String]>) -> Result<(), String> {
+    pub fn install_blocking(&self, id: &str, cancel: &AtomicBool, choices: &InstallChoices) -> Result<(), String> {
         let app = self.lock().app(id).cloned().ok_or_else(|| tr("Esa aplicación ya no está en la biblioteca.", "That application is no longer in the library.").to_string())?;
         // Never looked up (offline at the start, or installing straight away).
         let release = match app.latest.clone() {
@@ -527,7 +541,7 @@ impl Library {
         }
 
         self.update_app(id, |app| app.activity = Activity::Installing);
-        installed::run_installer(&file, tasks)?;
+        installed::run_installer(&file, choices.tasks.as_deref(), choices.all_users)?;
         let _ = std::fs::remove_file(&file);
         match installed::find(&app.entry.installer_id) {
             Some(_) => Ok(()),
@@ -537,18 +551,22 @@ impl Library {
 
     /// Installs every update waiting, one after another, and returns what was
     /// updated. An application that is open is left for another time: its
-    /// installer would close it.
+    /// installer would close it. One installed for every user is left for the
+    /// user to update: Windows would ask for an administrator out of nowhere.
     pub fn auto_update(&self) -> Vec<Found> {
         let waiting: Vec<AppState> =
             self.lock().apps.iter().filter(|app| app.status() == Status::UpdateAvailable && !app.busy()).cloned().collect();
         let mut updated = Vec::new();
         for app in waiting {
             let id = &app.entry.id;
+            if app.installed.as_ref().is_some_and(|installed| installed.all_users) {
+                continue;
+            }
             if app.executable().is_some_and(|exe| installed::is_running(&exe)) {
                 continue;
             }
             let Some(cancel) = self.begin(id, Activity::Downloading { received: 0, total: 0 }) else { continue };
-            let result = self.install_blocking(id, &cancel, None);
+            let result = self.install_blocking(id, &cancel, &InstallChoices::default());
             if result.is_ok() {
                 let version = app.latest.as_ref().map(|release| release.version.clone()).unwrap_or_default();
                 updated.push(Found { name: app.entry.name.clone(), version });
@@ -750,18 +768,41 @@ impl Library {
     pub fn fetch_icon(&self, id: &str) -> Option<Vec<u8>> {
         const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
         let url = self.lock().app(id)?.entry.icon_url.clone();
-        let cached = self.inner.cache_dir.as_ref().map(|dir| dir.join("iconos").join(format!("{id}.png")));
-        if let Some(bytes) = cached.as_ref().and_then(|file| std::fs::read(file).ok()) {
-            if bytes.starts_with(PNG) {
-                return Some(bytes);
-            }
-        }
-        if url.is_empty() || !self.inner.endpoints.allows_download(&url) {
+        if url.is_empty() {
             return None;
         }
-        let bytes = self.inner.http.get_bytes(&url, 1024 * 1024).ok().filter(|bytes| bytes.starts_with(PNG))?;
-        if let Some(file) = cached {
-            let _ = file.parent().map(std::fs::create_dir_all);
+        // Named after the address too: a new address in the catalogue is a new icon.
+        let folder = self.inner.cache_dir.as_ref().map(|dir| dir.join("iconos"));
+        let cached = folder.as_ref().map(|folder| folder.join(icon_file_name(id, &url)));
+        let saved = cached.as_ref().and_then(|file| std::fs::read(file).ok()).filter(|bytes| bytes.starts_with(PNG));
+        let fresh = cached
+            .as_ref()
+            .and_then(|file| std::fs::metadata(file).and_then(|meta| meta.modified()).ok())
+            .and_then(|modified| SystemTime::now().duration_since(modified).ok())
+            .is_some_and(|age| age < ICON_MAX_AGE);
+        if saved.is_some() && fresh {
+            return saved;
+        }
+        // Without an answer, the saved one is still better than nothing.
+        if !self.inner.endpoints.allows_download(&url) {
+            return saved;
+        }
+        let Some(bytes) = self.inner.http.get_bytes(&url, 1024 * 1024).ok().filter(|bytes| bytes.starts_with(PNG)) else {
+            return saved;
+        };
+        if let (Some(folder), Some(file)) = (&folder, &cached) {
+            let _ = std::fs::create_dir_all(folder);
+            // The icons this application had before, at other addresses.
+            if let Ok(entries) = std::fs::read_dir(folder) {
+                let prefix = format!("{id}-");
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let old = name == format!("{id}.png") || (name.starts_with(&prefix) && name.ends_with(".png"));
+                    if old && entry.path() != *file {
+                        let _ = std::fs::remove_file(entry.path());
+                    }
+                }
+            }
             let _ = std::fs::write(file, &bytes);
         }
         Some(bytes)

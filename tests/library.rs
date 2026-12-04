@@ -221,7 +221,7 @@ fn installing_downloads_and_checks_the_installer_first() {
     let cancel = AtomicBool::new(false);
 
     // Without a search first, installing looks the version up by itself.
-    let result = library.install_blocking("sharkcut", &cancel, None);
+    let result = library.install_blocking("sharkcut", &cancel, &Default::default());
     let downloaded = fixture.cache.join("descargas").join("SharkCut-0.1.9-Setup.exe");
     assert_eq!(std::fs::read(&downloaded).unwrap(), installer, "the verified installer is on disk");
     if cfg!(windows) {
@@ -233,11 +233,11 @@ fn installing_downloads_and_checks_the_installer_first() {
     assert_eq!(library.snapshot().app("sharkcut").unwrap().latest.as_ref().unwrap().version, "0.1.9");
 
     // An application without versions, and a release whose installer was tampered with.
-    assert!(library.install_blocking("sharkpaint", &cancel, None).unwrap_err().contains("todavía no tiene ninguna versión"));
+    assert!(library.install_blocking("sharkpaint", &cancel, &Default::default()).unwrap_err().contains("todavía no tiene ninguna versión"));
     let body = release(&fixture.server, "SharkPaint", "0.1.6", b"original", &sha256(b"original"));
     fixture.route("/repos/KyoSharkCode/SharkPaint/releases/latest", 200, body);
     fixture.route("/descargas/SharkPaint-0.1.6-Setup.exe", 200, b"cambiado".to_vec());
-    assert!(library.install_blocking("sharkpaint", &cancel, None).unwrap_err().contains("huella no coincide"));
+    assert!(library.install_blocking("sharkpaint", &cancel, &Default::default()).unwrap_err().contains("huella no coincide"));
     assert!(!fixture.cache.join("descargas").join("SharkPaint-0.1.6-Setup.exe").exists());
 }
 
@@ -327,4 +327,46 @@ fn updates_install_themselves_only_when_there_is_one() {
     library.install("sharkvector", Default::default());
     assert!(!library.snapshot().app("sharkvector").unwrap().busy());
     assert!(!library.snapshot().app("sharkcut").unwrap().busy());
+}
+
+#[test]
+fn icons_are_asked_for_again_when_they_may_have_changed() {
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+    let fixture = Fixture::new("iconos");
+    let icon = |text: &str| [PNG, text.as_bytes()].concat();
+    let catalogue = |path: &str| {
+        format!(
+            r#"{{"version":1,"apps":[{{"id":"sharkfutura","nombre":"SharkFutura","estado":"proximamente",
+                "icono":"{}{path}"}}]}}"#,
+            fixture.server
+        )
+    };
+    fixture.route("/KyoSharkCode/SharkTools/main/catalogo.json", 200, catalogue("/iconos/a.png").into_bytes());
+    fixture.route("/iconos/a.png", 200, icon("primero"));
+    let library = fixture.library("0.1.0");
+    library.check();
+    assert_eq!(library.fetch_icon("sharkfutura"), Some(icon("primero")));
+
+    // Recently downloaded: the saved one is used, even offline.
+    fixture.route("/iconos/a.png", 200, icon("segundo"));
+    assert_eq!(library.fetch_icon("sharkfutura"), Some(icon("primero")));
+
+    // A day later it is asked for again.
+    let folder = fixture.cache.join("iconos");
+    let saved = std::fs::read_dir(&folder).unwrap().next().unwrap().unwrap().path();
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 24 * 60 * 60);
+    std::fs::File::options().write(true).open(&saved).unwrap().set_modified(old).unwrap();
+    assert_eq!(library.fetch_icon("sharkfutura"), Some(icon("segundo")));
+
+    // Old and unreachable: the saved one is still shown.
+    std::fs::File::options().write(true).open(&saved).unwrap().set_modified(old).unwrap();
+    fixture.route("/iconos/a.png", 404, Vec::new());
+    assert_eq!(library.fetch_icon("sharkfutura"), Some(icon("segundo")));
+
+    // A new address in the catalogue is a new icon straight away, and replaces the old file.
+    fixture.route("/KyoSharkCode/SharkTools/main/catalogo.json", 200, catalogue("/iconos/b.png").into_bytes());
+    fixture.route("/iconos/b.png", 200, icon("tercero"));
+    library.check();
+    assert_eq!(library.fetch_icon("sharkfutura"), Some(icon("tercero")));
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
 }
