@@ -130,6 +130,31 @@
       "descripcion_en": "Stream live and record, made for VTubers: your avatar comes in through Spout2 and one scene works both horizontal and vertical."
     },
     {
+      "id": "sharkdown",
+      "nombre": "SharkDown",
+      "lema": "Descarga video y audio",
+      "descripcion": "Pega un enlace y descarga el video (hasta 4K) o solo el audio, también fragmentos y listas. Sin cuentas ni cookies.",
+      "repo": "SharkDown",
+      "id_instalador": "{DDFD5E49-6FA4-4328-8E45-12144ED9D38F}",
+      "ejecutable": "SharkDown.exe",
+      "web": "https://kyosharkcode.github.io/SharkDown/",
+      "color": "#3A7BD5",
+      "icono": "https://raw.githubusercontent.com/KyoSharkCode/SharkDown/main/assets/icons/sharkdown.png",
+      "tareas": [
+        {
+          "id": "escritorio",
+          "nombre": "Crear un acceso directo en el escritorio",
+          "marcada": true,
+          "nombre_en": "Create a desktop shortcut"
+        }
+      ],
+      "categorias": [
+        "Video"
+      ],
+      "lema_en": "Download video and audio",
+      "descripcion_en": "Paste a link and download the video (up to 4K) or just the audio, also clips and playlists. No accounts or cookies."
+    },
+    {
       "id": "sharkpicture",
       "nombre": "SharkPicture",
       "estado": "proximamente",

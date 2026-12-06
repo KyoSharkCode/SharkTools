@@ -16,6 +16,7 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 | [SharkPaint](https://github.com/KyoSharkCode/SharkPaint) | Dibujo y pintura digital (acceso anticipado). |
 | [SharkViewer](https://github.com/KyoSharkCode/SharkViewer) | Tu capturadora o cámara en pantalla, con el mínimo retraso y sin abrir OBS. |
 | [SharkStream](https://github.com/KyoSharkCode/SharkStream) | Directos y grabación para VTubers (acceso anticipado). |
+| [SharkDown](https://github.com/KyoSharkCode/SharkDown) | Descarga video y audio desde un enlace, sin cuentas ni cookies. |
 
 ## Qué hace
 
