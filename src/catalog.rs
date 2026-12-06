@@ -313,7 +313,7 @@ mod tests {
     #[test]
     fn embedded_catalog_is_valid() {
         let catalog = embedded();
-        assert_eq!(catalog.apps.len(), 8);
+        assert_eq!(catalog.apps.len(), 9);
         assert_eq!(catalog.apps.iter().filter(|app| app.upcoming()).count(), 4);
         assert_eq!(catalog.apps[0].categories, ["Video"]);
         assert_eq!(catalog.apps[0].id, "sharkcut");
