@@ -99,7 +99,7 @@ pub fn more_button(ui: &mut Ui) -> Response {
 pub fn chip(ui: &mut Ui, text: &str, color: Color32) -> Response {
     let mut job = egui::text::LayoutJob::default();
     let format = egui::TextFormat {
-        font_id: theme::bold(10.5),
+        font_id: theme::bold(theme::TAM_TEXTO_PEQUENO),
         color,
         extra_letter_spacing: 1.0,
         ..Default::default()

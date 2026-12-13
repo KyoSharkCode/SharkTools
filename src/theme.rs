@@ -30,7 +30,7 @@ pub const ERROR: Color32 = Color32::from_rgb(0xD0, 0x46, 0x5F);
 // Measures.
 pub const RADIO: f32 = 6.0;
 pub const TAM_TEXTO: f32 = 13.0;
-pub const TAM_TEXTO_PEQUENO: f32 = 11.5;
+pub const TAM_TEXTO_PEQUENO: f32 = 11.0;
 pub const TAM_TITULO: f32 = 18.0;
 
 const BOLD: &str = "negrita";

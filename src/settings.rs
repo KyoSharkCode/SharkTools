@@ -1,10 +1,11 @@
 //! Preferences kept between sessions, and the folders SharkTools uses.
 //!
 //! Stored as `clave=valor` lines in `ajustes.txt` inside the user's
-//! configuration folder (`%APPDATA%\SharkTools` on Windows).
+//! configuration folder (`%APPDATA%\KyoSumiVT\SharkTools` on Windows).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use crate::catalog::DATA_FOLDER;
 use crate::i18n::{self, Language};
 
 /// Hours between two automatic searches for updates while SharkTools is open.
@@ -70,9 +71,10 @@ fn base_dir(windows_var: &str, xdg_var: &str, home_fallback: &str) -> Option<Pat
     }
 }
 
-/// SharkTools' own folder for settings, created on demand.
+/// SharkTools' own folder for settings (`%APPDATA%\KyoSumiVT\SharkTools`, like
+/// every Shark app), created on demand.
 pub fn config_dir() -> Option<PathBuf> {
-    let dir = base_dir("APPDATA", "XDG_CONFIG_HOME", ".config")?.join("SharkTools");
+    let dir = base_dir("APPDATA", "XDG_CONFIG_HOME", ".config")?.join(DATA_FOLDER).join("SharkTools");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
 }
@@ -84,11 +86,62 @@ pub fn data_root() -> Option<PathBuf> {
 }
 
 /// Folder for things that can be downloaded again: installers, icons, the
-/// last catalogue (`%LOCALAPPDATA%\SharkTools` on Windows).
+/// last catalogue (`%LOCALAPPDATA%\KyoSumiVT\SharkTools` on Windows).
 pub fn cache_dir() -> Option<PathBuf> {
-    let dir = base_dir("LOCALAPPDATA", "XDG_CACHE_HOME", ".cache")?.join("SharkTools");
+    let dir = base_dir("LOCALAPPDATA", "XDG_CACHE_HOME", ".cache")?.join(DATA_FOLDER).join("SharkTools");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
+}
+
+/// Versions before 0.1.2 kept their folders straight in `%APPDATA%` and
+/// `%LOCALAPPDATA%`. The settings move to the new folder; the cache is only
+/// downloads, so the old one is just cleared. Runs once per start, before
+/// anything reads the folders.
+pub fn move_old_folders() {
+    if let Some(base) = base_dir("APPDATA", "XDG_CONFIG_HOME", ".config") {
+        move_folder(&base.join("SharkTools"), &base.join(DATA_FOLDER).join("SharkTools"));
+    }
+    if let Some(base) = base_dir("LOCALAPPDATA", "XDG_CACHE_HOME", ".cache") {
+        clear_old_cache(&base.join("SharkTools"));
+    }
+}
+
+/// Removes only what older versions put in their cache (downloaded
+/// installers, icons and catalogues), then the folder if nothing else is
+/// left, so a folder someone else uses under that name is never emptied.
+fn clear_old_cache(old: &Path) {
+    let _ = std::fs::remove_dir_all(old.join("descargas"));
+    let _ = std::fs::remove_dir_all(old.join("iconos"));
+    if let Ok(entries) = std::fs::read_dir(old) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with("catalogo-") && name.ends_with(".json") {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    // Fails, and keeps the folder, when anything else is in it.
+    let _ = std::fs::remove_dir(old);
+}
+
+/// Moves `old` to `new` unless `new` already exists (then `old` is left alone).
+/// If the folder cannot be moved whole, the settings file is copied, which is
+/// all that matters in it.
+fn move_folder(old: &Path, new: &Path) {
+    if !old.is_dir() || new.exists() {
+        return;
+    }
+    if let Some(parent) = new.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::rename(old, new).is_ok() {
+        return;
+    }
+    if std::fs::create_dir_all(new).is_ok() && std::fs::copy(old.join("ajustes.txt"), new.join("ajustes.txt")).is_ok() {
+        let _ = std::fs::remove_file(old.join("ajustes.txt"));
+        // Fails, and keeps the folder, when anything else is in it.
+        let _ = std::fs::remove_dir(old);
+    }
 }
 
 fn flag(value: &str) -> Option<bool> {
@@ -156,6 +209,46 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_settings_folder_moves_once() {
+        let root = std::env::temp_dir().join(format!("sharktools-carpetas-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (old, new) = (root.join("SharkTools"), root.join("KyoSumiVT").join("SharkTools"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("ajustes.txt"), "idioma=en\n").unwrap();
+
+        move_folder(&old, &new);
+        assert!(!old.exists());
+        assert_eq!(std::fs::read_to_string(new.join("ajustes.txt")).unwrap(), "idioma=en\n");
+
+        // An old folder that appears later does not overwrite the new one.
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("ajustes.txt"), "idioma=es\n").unwrap();
+        move_folder(&old, &new);
+        assert_eq!(std::fs::read_to_string(new.join("ajustes.txt")).unwrap(), "idioma=en\n");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn old_cache_keeps_what_is_not_ours() {
+        let root = std::env::temp_dir().join(format!("sharktools-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let only_ours = root.join("solo");
+        std::fs::create_dir_all(only_ours.join("iconos")).unwrap();
+        std::fs::create_dir_all(only_ours.join("descargas")).unwrap();
+        std::fs::write(only_ours.join("catalogo-0.1.1.json"), "{}").unwrap();
+        clear_old_cache(&only_ours);
+        assert!(!only_ours.exists());
+
+        let shared = root.join("compartida");
+        std::fs::create_dir_all(shared.join("iconos")).unwrap();
+        std::fs::write(shared.join("SharkTools.exe"), "").unwrap();
+        clear_old_cache(&shared);
+        assert!(shared.join("SharkTools.exe").exists());
+        assert!(!shared.join("iconos").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn settings_survive_a_round_trip() {

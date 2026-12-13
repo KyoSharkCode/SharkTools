@@ -82,7 +82,7 @@
       "id": "sharkviewer",
       "nombre": "SharkViewer",
       "lema": "Tu capturadora en pantalla",
-      "descripcion": "Ve y juega lo que entra por tu capturadora o cámara con el mínimo retraso, sin abrir OBS. Con su sonido, grabación y reconexión automática.",
+      "descripcion": "Ve y juega lo que entra por tu capturadora o cámara con el mínimo retraso y sin programas extra. Con su sonido, grabación y reconexión automática.",
       "repo": "SharkViewer",
       "id_instalador": "{C3794F28-84A7-48B8-8FE7-5E7473419F72}",
       "ejecutable": "SharkViewer.exe",
@@ -101,7 +101,7 @@
         "Video"
       ],
       "lema_en": "Your capture card on screen",
-      "descripcion_en": "Watch and play what comes in through your capture card or camera with minimal delay, without opening OBS. With its sound, recording and automatic reconnection."
+      "descripcion_en": "Watch and play what comes in through your capture card or camera with minimal delay and no extra software. With its sound, recording and automatic reconnection."
     },
     {
       "id": "sharkstream",

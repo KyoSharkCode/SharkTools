@@ -119,7 +119,15 @@ fn small(text: impl Into<String>, color: Color32) -> RichText {
 }
 
 fn heading(text: impl Into<String>) -> RichText {
-    RichText::new(text).font(theme::bold(16.0)).color(theme::TEXTO)
+    RichText::new(text).font(theme::bold(theme::TAM_TITULO)).color(theme::TEXTO)
+}
+
+/// The label over a group of controls: capitals, small and spaced out.
+fn section_label(text: &str) -> RichText {
+    RichText::new(text.to_uppercase())
+        .font(theme::bold(theme::TAM_TEXTO_PEQUENO))
+        .color(theme::TEXTO_SECUNDARIO)
+        .extra_letter_spacing(1.0)
 }
 
 impl SharkToolsApp {
@@ -470,7 +478,7 @@ impl SharkToolsApp {
                 if height == UPCOMING_HEIGHT {
                     ui.add_space(8.0);
                     let title = tr("PRÓXIMAMENTE", "COMING SOON");
-                    ui.label(RichText::new(title).font(theme::bold(10.5)).color(theme::TEXTO_SECUNDARIO));
+                    ui.label(section_label(title));
                     ui.add_space(2.0);
                 }
                 for row in group.chunks(columns) {
@@ -779,7 +787,7 @@ impl SharkToolsApp {
             let mut settings = self.settings();
             let before = settings.clone();
             let has_tray = self.tray.is_some();
-            let rows = if self.autostart_error.is_some() { 352.0 } else { 326.0 };
+            let rows = if self.autostart_error.is_some() { 366.0 } else { 340.0 };
             widgets::panel(ui, vec2(width, rows), theme::BORDE, |ui| {
                 ui.label(heading(tr("Ajustes", "Settings")));
                 ui.add_space(8.0);
@@ -855,15 +863,23 @@ impl SharkToolsApp {
             }
 
             ui.add_space(CARD_GAP - 6.0);
-            widgets::panel(ui, vec2(width, 278.0), theme::BORDE, |ui| {
+            widgets::panel(ui, vec2(width, 300.0), theme::BORDE, |ui| {
                 ui.label(heading(tr("Acerca de", "About")));
                 ui.add_space(4.0);
-                ui.label(format!("SharkTools {} · © 2026 KyoSumiVT", self.library.own_version()));
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("SharkTools").font(theme::bold(22.0)).color(theme::TEXTO));
+                    ui.label(small(
+                        format!("{} · © 2026 KyoSumiVT", self.library.own_version()),
+                        theme::TEXTO_SECUNDARIO,
+                    ));
+                });
                 ui.add(
                     egui::Label::new(tr(
-                        "Software libre bajo la licencia GPL 3.0. No recoge datos: solo se conecta a GitHub para buscar \
-                         versiones y descargar los instaladores, y a Hugging Face si pides el motor de subtítulos.",
-                        "Free software under the GPL 3.0 licence. It collects no data: it only connects to GitHub to look \
+                        "Software libre bajo la licencia GPL 3.0. El nombre, el logotipo y el icono son una marca de \
+                         KyoSumiVT y no entran en la GPL. No recoge datos: solo se conecta a GitHub para buscar versiones \
+                         y descargar los instaladores, y a Hugging Face si pides el motor de subtítulos.",
+                        "Free software under the GPL 3.0 licence. The name, the logo and the icon are a trademark of \
+                         KyoSumiVT and are not covered by the GPL. It collects no data: it only connects to GitHub to look \
                          for versions and download the installers, and to Hugging Face if you ask for the subtitle engine.",
                     ))
                     .wrap(),
@@ -896,6 +912,10 @@ impl SharkToolsApp {
                     let report = tr("Reportar un error o proponer una idea", "Report a bug or suggest an idea");
                     if widgets::text_button(ui, report, theme::ACENTO).clicked() {
                         Self::open_url(ui, &format!("{repo}/issues"));
+                    }
+                    // The libraries inside SharkTools and their licences.
+                    if widgets::text_button(ui, tr("Licencias", "Licences"), theme::ACENTO).clicked() {
+                        Self::open_url(ui, &format!("{repo}/blob/main/licenses/LEEME.md"));
                     }
                     if widgets::text_button(ui, tr("Apoyar en Ko-fi", "Support on Ko-fi"), theme::AVISO).clicked() {
                         Self::open_url(ui, KOFI);
@@ -966,7 +986,7 @@ impl SharkToolsApp {
         if !app.entry.extras.is_empty() {
             ui.add_space(2.0);
             let title = tr("DESCARGAS OPCIONALES", "OPTIONAL DOWNLOADS");
-            ui.label(RichText::new(title).font(theme::bold(10.5)).color(theme::TEXTO_SECUNDARIO));
+            ui.label(section_label(title));
             ui.add_space(2.0);
         }
         for (extra, state) in app.entry.extras.iter().zip(&app.extras) {
