@@ -15,6 +15,8 @@
     --espuma: #C9E6F2; --lavanda: #BDB0E6; --perla: #F5F3FB; --oro: #F4C542;
     --pegatina: #0f1a4a;
   }
+  /* Cada texto va en los dos idiomas; solo se ve el de la página. */
+  html[lang="es"] .en, html[lang="en"] .es { display: none !important; }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body {
@@ -39,6 +41,12 @@
   @keyframes oleaje { from { transform: translateX(0); } to { transform: translateX(-50%); } }
   .aleta-nada { position: absolute; bottom: 70px; width: 46px; animation: nadar 22s linear infinite; }
   @keyframes nadar { from { left: -60px; } to { left: 105vw; } }
+
+  .idioma { position: fixed; top: 16px; left: 16px; z-index: 2; display: flex; gap: 6px; }
+  .idioma button { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 1px;
+    color: var(--espuma); background: rgba(15, 26, 74, .8); border: 2px solid var(--indigo); border-radius: 999px;
+    padding: 4px 12px; cursor: pointer; }
+  .idioma button[aria-pressed="true"] { color: var(--abisal); background: var(--bioluz); border-color: var(--bioluz); }
 
   main { position: relative; z-index: 1; max-width: 920px; margin: 0 auto; padding: 56px 20px 180px; }
   .marca { display: flex; align-items: center; gap: 18px; justify-content: center; }
@@ -86,6 +94,7 @@
   .nota { background: rgba(43, 47, 122, .55); border: 2px solid var(--indigo); border-radius: 18px;
     padding: 18px 22px; font-size: 14px; line-height: 1.6; color: var(--espuma); }
   .nota b { color: var(--perla); }
+  .nota a:not(.boton) { color: var(--bioluz); }
   .novedades { margin-top: 22px; font-size: 14px; line-height: 1.6; color: var(--espuma); }
   .novedades h1, .novedades h2, .novedades h3 { all: unset; display: block; font-family: "Fredoka", sans-serif;
     font-weight: 700; color: var(--perla); margin: 10px 0 4px; font-size: 16px; }
@@ -93,8 +102,6 @@
   .capturas img { width: 100%; border-radius: 18px;
     box-shadow: 0 0 0 4px #fff, 0 0 0 8px var(--abisal), 0 8px 0 8px var(--abisal); }
   .requisitos { margin: 0; padding-left: 20px; }
-  .ruta-aviso { text-align: center; }
-  .ruta-aviso p { margin: 0 0 22px; }
   .apoyo { text-align: center; }
   .apoyo p { color: var(--espuma); font-size: 15px; margin: 0 0 22px; }
   .boton.oro { background: var(--oro); }
@@ -122,6 +129,14 @@
   .app.pronto .app-inicial, .app.pronto .app-cabecera img { width: 44px; height: 44px; font-size: 22px; border-width: 2px; opacity: .85; }
   .apps.cuatro { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px; }
   h2.menor { font-size: 24px; margin: 44px 0 20px; }
+  .boton.lavanda { background: var(--lavanda); }
+  .boton.espuma { background: var(--espuma); }
+  /* Botones pequeños del pie (¿Algo falla?, Licencias, Marca): la misma pegatina, en chico */
+  .boton.pequeno { font-size: 15px; padding: 9px 16px; gap: 8px; border-radius: 14px;
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--abisal), 0 5px 0 6px var(--abisal); }
+  .boton.pequeno svg { width: 18px; height: 18px; }
+  .botones-pie { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin: 14px 0 22px; }
+  .botones-pie .boton:nth-child(odd):hover { transform: translateY(-3px) rotate(1deg); }
   footer { text-align: center; margin-top: 56px; font-size: 13px; line-height: 1.7; color: var(--espuma); }
   footer a { color: var(--bioluz); }
   .legal { max-width: 640px; margin: 10px auto 0; font-size: 12px; opacity: .85; }
@@ -136,7 +151,7 @@
     <path d="M0 60 Q90 30 180 60 T360 60 T540 60 T720 60 T900 60 T1080 60 T1260 60 T1440 60 V120 H0Z" fill="#2B2F7A"/>
   </svg>
   <svg class="aleta-nada" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M3 18c4-1 7-6 9-14 1 6 4 11 9 14z" fill="#3A7BD5" stroke="#0A1030" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M2.75 18.76C7.79 17.56 14.75 12.28 21.23 3.4C18.35 7.96 16.91 13.48 18.83 18.76Z" fill="#3A7BD5" stroke="#0A1030" stroke-width="1.6" stroke-linejoin="round"/>
   </svg>
   <svg viewBox="0 0 1440 120" preserveAspectRatio="none">
     <path d="M0 70 Q90 40 180 70 T360 70 T540 70 T720 70 T900 70 T1080 70 T1260 70 T1440 70 V120 H0Z"
@@ -146,152 +161,243 @@
   </svg>
 </div>
 
+<nav class="idioma" aria-label="Idioma / Language">
+  <button type="button" data-idioma="es" aria-pressed="true">ES</button>
+  <button type="button" data-idioma="en" aria-pressed="false">EN</button>
+</nav>
+
 <main>
   <div class="marca">
     <img src="icono.png" alt="">
     <h1>SharkTools</h1>
   </div>
-  <p class="lema">Todas las apps Shark en un solo sitio: instálalas, ábrelas y mantenlas al día. Gratis para Windows 🦈</p>
+  <p class="lema">
+    <span class="es">Todas las apps Shark en un solo sitio: instálalas, ábrelas y mantenlas al día. Gratis para Windows 🦈🧰</span>
+    <span class="en">Every Shark app in one place: install them, open them and keep them up to date. Free for Windows 🦈🧰</span>
+  </p>
 
   <section class="tarjeta">
     <div class="descarga">
       <div>
-        <span class="chip" id="estado">EARLY ACCESS</span>
-        <div class="version" id="version">Buscando la última versión…</div>
-        <div class="detalle" id="detalle">Windows 10 y 11 (64 bits)</div>
+        <span class="chip" id="estado">Early access</span>
+        <div class="version" id="version">
+          <span class="es">Buscando la última versión…</span><span class="en">Looking for the latest version…</span>
+        </div>
+        <div class="detalle" id="detalle">
+          <span class="es">Windows 10 y 11 (64 bits)</span><span class="en">Windows 10 and 11 (64-bit)</span>
+        </div>
       </div>
       <a class="boton" id="boton" href="https://github.com/KyoSharkCode/SharkTools/releases/latest" aria-disabled="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>
-        <span id="textoBoton">Descargar para Windows</span>
+        <span id="textoBoton"><span class="es">Descargar para Windows</span><span class="en">Download for Windows</span></span>
       </a>
     </div>
     <div class="secundario" id="secundario">
-      ¿Prefieres sin instalar? <a id="zip" href="https://github.com/KyoSharkCode/SharkTools/releases/latest">Versión portable (.zip)</a>
-      · <a href="https://github.com/KyoSharkCode/SharkTools/releases">Todas las versiones</a>
+      <span class="es">¿Prefieres sin instalar?</span><span class="en">Rather not install it?</span>
+      <a id="zip" href="https://github.com/KyoSharkCode/SharkTools/releases/latest"><span class="es">Versión portable (.zip)</span><span class="en">Portable version (.zip)</span></a>
+      · <a href="https://github.com/KyoSharkCode/SharkTools/releases"><span class="es">Todas las versiones</span><span class="en">All versions</span></a>
     </div>
     <div class="novedades" id="novedades"></div>
   </section>
 
-  <h2>Las apps 🦈</h2>
+  <h2><span class="es">Las apps 🦈</span><span class="en">The apps 🦈</span></h2>
   <div class="apps">
     <a class="app" href="https://kyosharkcode.github.io/SharkCut/">
       <div class="app-cabecera"><img src="sharkcut.png" alt="">
         <div><span class="tipo">Video</span><h3>SharkCut</h3></div></div>
-      <p>Edita VODs largos de stream y saca de ellos clips y shorts: subtítulos automáticos, transiciones con sonido, keyframes y exportación por la GPU.</p>
-      <span class="ir">Conocer SharkCut →</span>
+      <p class="es">Edita VODs largos de stream y saca de ellos clips y shorts: subtítulos automáticos, transiciones con sonido, keyframes, velocidad de los clips y exportación por la GPU.</p>
+      <p class="en">Edit long stream VODs and cut clips and shorts out of them: automatic subtitles, transitions with sound, keyframes, clip speed and GPU export.</p>
+      <span class="ir"><span class="es">Conocer SharkCut →</span><span class="en">Meet SharkCut →</span></span>
     </a>
     <a class="app" href="https://kyosharkcode.github.io/SharkPaint/">
       <div class="app-cabecera"><img src="sharkpaint.png" alt="">
-        <div><span class="tipo">Dibujo</span><h3>SharkPaint</h3><span class="anticipado">Acceso anticipado</span></div></div>
-      <p>Pinta con pinceles sensibles a la presión, capas, máscaras y mezcla de color. Abre y exporta documentos .psd e importa pinceles .abr.</p>
-      <span class="ir">Conocer SharkPaint →</span>
+        <div><span class="tipo"><span class="es">Dibujo</span><span class="en">Drawing</span></span><h3>SharkPaint</h3>
+          <span class="anticipado"><span class="es">Acceso anticipado</span><span class="en">Early access</span></span></div></div>
+      <p class="es">Pinta con pinceles sensibles a la presión, capas, máscaras y mezcla de color. Abre y exporta documentos .psd e importa pinceles .abr.</p>
+      <p class="en">Paint with pressure-sensitive brushes, layers, masks and colour mixing. Opens and exports .psd documents and imports .abr brushes.</p>
+      <span class="ir"><span class="es">Conocer SharkPaint →</span><span class="en">Meet SharkPaint →</span></span>
     </a>
     <a class="app" href="https://kyosharkcode.github.io/SharkViewer/">
       <div class="app-cabecera"><img src="sharkviewer.png" alt="">
         <div><span class="tipo">Video</span><h3>SharkViewer</h3></div></div>
-      <p>Ve y juega lo que entra por tu capturadora o cámara con el mínimo retraso, sin abrir OBS. Con su sonido, grabación y reconexión automática.</p>
-      <span class="ir">Conocer SharkViewer →</span>
+      <p class="es">Ve y juega lo que entra por tu capturadora o cámara con el mínimo retraso y sin programas extra. Con su sonido, grabación y reconexión automática.</p>
+      <p class="en">Watch and play what comes in through your capture card or camera with minimal delay and no extra software. With its sound, recording and automatic reconnection.</p>
+      <span class="ir"><span class="es">Conocer SharkViewer →</span><span class="en">Meet SharkViewer →</span></span>
     </a>
     <a class="app" href="https://kyosharkcode.github.io/SharkStream/">
       <div class="app-cabecera"><img src="sharkstream.png" alt="">
-        <div><span class="tipo">Streaming</span><h3>SharkStream</h3><span class="anticipado">Acceso anticipado</span></div></div>
-      <p>Transmite en directo y graba, pensada para VTubers: tu avatar entra por Spout2 y una misma escena sirve en horizontal y en vertical.</p>
-      <span class="ir">Conocer SharkStream →</span>
+        <div><span class="tipo">Streaming</span><h3>SharkStream</h3>
+          <span class="anticipado"><span class="es">Acceso anticipado</span><span class="en">Early access</span></span></div></div>
+      <p class="es">Transmite en directo y graba, pensada para VTubers: tu avatar entra por Spout2 y una misma escena sirve en horizontal y en vertical.</p>
+      <p class="en">Stream live and record, made for VTubers: your avatar comes in through Spout2 and one scene works both horizontal and vertical.</p>
+      <span class="ir"><span class="es">Conocer SharkStream →</span><span class="en">Meet SharkStream →</span></span>
     </a>
     <a class="app" href="https://kyosharkcode.github.io/SharkDown/">
       <div class="app-cabecera"><img src="sharkdown.png" alt="">
         <div><span class="tipo">Video</span><h3>SharkDown</h3></div></div>
-      <p>Pega un enlace y descarga el video (hasta 4K) o solo el audio, también fragmentos y listas. Sin cuentas ni cookies.</p>
-      <span class="ir">Conocer SharkDown →</span>
+      <p class="es">Pega un enlace y descarga el video (hasta 4K) o solo el audio, también fragmentos y listas. Sin cuentas ni cookies.</p>
+      <p class="en">Paste a link and download the video (up to 4K) or just the audio, also clips and playlists. No accounts or cookies.</p>
+      <span class="ir"><span class="es">Conocer SharkDown →</span><span class="en">Meet SharkDown →</span></span>
     </a>
   </div>
 
-  <h2 class="menor">Próximamente 🌙</h2>
+  <h2 class="menor"><span class="es">Próximamente 🌙</span><span class="en">Coming soon 🌙</span></h2>
   <div class="apps cuatro">
     <div class="app pronto">
       <div class="app-cabecera"><div class="app-inicial">P</div>
-        <div><span class="tipo">Imagen</span><h3>SharkPicture</h3></div></div>
-      <p>Retoca y compón tus fotos con capas, ajustes de color y herramientas de selección.</p>
+        <div><span class="tipo"><span class="es">Imagen</span><span class="en">Image</span></span><h3>SharkPicture</h3></div></div>
+      <p class="es">Retoca y compón tus fotos con capas, ajustes de color y herramientas de selección.</p>
+      <p class="en">Retouch and compose your photos with layers, colour adjustments and selection tools.</p>
     </div>
     <div class="app pronto">
       <div class="app-cabecera"><div class="app-inicial">C</div>
         <div><span class="tipo">Video</span><h3>SharkClips</h3></div></div>
-      <p>Detecta los mejores momentos mientras juegas y los guarda como clips listos para compartir.</p>
+      <p class="es">Detecta los mejores momentos mientras juegas y los guarda como clips listos para compartir.</p>
+      <p class="en">Detects the best moments while you play and saves them as clips ready to share.</p>
     </div>
     <div class="app pronto">
       <div class="app-cabecera"><div class="app-inicial">A</div>
-        <div><span class="tipo">Animación</span><h3>SharkAnimated</h3></div></div>
-      <p>Crea animaciones 2D con línea de tiempo, capas y keyframes.</p>
+        <div><span class="tipo"><span class="es">Animación</span><span class="en">Animation</span></span><h3>SharkAnimated</h3></div></div>
+      <p class="es">Crea animaciones 2D con línea de tiempo, capas y keyframes.</p>
+      <p class="en">Make 2D animations with a timeline, layers and keyframes.</p>
     </div>
     <div class="app pronto">
       <div class="app-cabecera"><div class="app-inicial">V</div>
-        <div><span class="tipo">Dibujo</span><h3>SharkVector</h3></div></div>
-      <p>Dibuja ilustraciones, logotipos e iconos con formas y trazos vectoriales que escalan sin perder calidad.</p>
+        <div><span class="tipo"><span class="es">Dibujo</span><span class="en">Drawing</span></span><h3>SharkVector</h3></div></div>
+      <p class="es">Dibuja ilustraciones, logotipos e iconos con formas y trazos vectoriales que escalan sin perder calidad.</p>
+      <p class="en">Draw illustrations, logos and icons with vector shapes and strokes that scale without losing quality.</p>
     </div>
   </div>
 
-  <h2>¿Qué hace SharkTools? ✨</h2>
+  <h2><span class="es">¿Qué trae? ✨</span><span class="en">What's inside? ✨</span></h2>
   <div class="rejilla">
-    <div class="funcion"><h3>Todo en una ventana</h3><p>Cada app con su versión instalada y la última publicada, con filtros por tipo y por instaladas.</p></div>
-    <div class="funcion"><h3>Instala con un clic</h3><p>Descarga el instalador oficial, lo comprueba y lo instala. También abre y desinstala cada app.</p></div>
-    <div class="funcion"><h3>Tú eliges qué bajar</h3><p>Antes de instalar decides lo opcional, como el motor de subtítulos de SharkCut. Lo que no bajes queda para después.</p></div>
-    <div class="funcion"><h3>Siempre al día</h3><p>Busca versiones nuevas y, si quieres, las instala sola. Una app abierta se deja para cuando la cierres.</p></div>
-    <div class="funcion"><h3>En segundo plano, si quieres</h3><p>Puede quedarse junto al reloj y abrirse con Windows para avisarte de las novedades. Tú decides en Ajustes.</p></div>
-    <div class="funcion"><h3>Sin cuentas ni datos</h3><p>No hay registro, publicidad ni telemetría. Solo se conecta para buscar versiones y descargar. En español y en inglés.</p></div>
+    <div class="funcion">
+      <h3><span class="es">Todo en una ventana</span><span class="en">All in one window</span></h3>
+      <p class="es">Cada app con su versión instalada y la última publicada, con filtros por tipo y por instaladas.</p>
+      <p class="en">Every app with its installed version and the latest one, with filters by type and by installed.</p>
+    </div>
+    <div class="funcion">
+      <h3><span class="es">Instala con un clic</span><span class="en">One-click install</span></h3>
+      <p class="es">Descarga el instalador oficial, lo comprueba y lo instala, solo para ti o para todos. También abre y desinstala cada app.</p>
+      <p class="en">Downloads the official installer, checks it and installs it, just for you or for everyone. It also opens and uninstalls each app.</p>
+    </div>
+    <div class="funcion">
+      <h3><span class="es">Tú eliges qué bajar</span><span class="en">You choose what to download</span></h3>
+      <p class="es">Antes de instalar decides lo opcional, como el motor de subtítulos de SharkCut. Lo que no bajes queda para después.</p>
+      <p class="en">Before installing you choose the optional extras, like the SharkCut subtitle engine. What you skip stays available for later.</p>
+    </div>
+    <div class="funcion">
+      <h3><span class="es">Siempre al día</span><span class="en">Always up to date</span></h3>
+      <p class="es">Busca versiones nuevas y, si quieres, las instala sola. Una app abierta se deja para cuando la cierres.</p>
+      <p class="en">Looks for new versions and, if you want, installs them by itself. An open app waits until you close it.</p>
+    </div>
+    <div class="funcion">
+      <h3><span class="es">En segundo plano, si quieres</span><span class="en">In the background, if you want</span></h3>
+      <p class="es">Puede quedarse junto al reloj y abrirse con Windows para avisarte de las novedades. Tú decides en Ajustes.</p>
+      <p class="en">It can stay next to the clock and start with Windows to tell you what's new. You decide in Settings.</p>
+    </div>
+    <div class="funcion">
+      <h3><span class="es">Sin cuentas ni datos</span><span class="en">No accounts, no data</span></h3>
+      <p class="es">No hay registro, publicidad ni telemetría. Solo se conecta para buscar versiones y descargar. En español y en inglés.</p>
+      <p class="en">No sign-up, ads or telemetry. It only connects to look for versions and download. In Spanish and English.</p>
+    </div>
   </div>
 
   <!-- Capturas: añadir las imágenes en web/capturas/ y quitar «hidden». -->
   <section id="capturas" hidden>
-    <h2>Así se ve 📸</h2>
+    <h2><span class="es">Así se ve 📸</span><span class="en">How it looks 📸</span></h2>
     <div class="capturas">
       <!-- <img src="capturas/biblioteca.png" alt="La biblioteca de SharkTools con sus aplicaciones"> -->
     </div>
   </section>
 
-  <h2>Requisitos 🖥️</h2>
+  <h2><span class="es">Requisitos 🖥️</span><span class="en">Requirements 🖥️</span></h2>
   <div class="nota">
-    <ul class="requisitos">
+    <ul class="requisitos es">
       <li><b>Windows 10 u 11</b> de 64 bits.</li>
       <li><b>Conexión a internet</b> para buscar versiones y descargar las apps.</li>
       <li>Cada app tiene sus propios requisitos: están en su página.</li>
     </ul>
+    <ul class="requisitos en">
+      <li><b>Windows 10 or 11</b>, 64-bit.</li>
+      <li><b>An internet connection</b> to look for versions and download the apps.</li>
+      <li>Each app has its own requirements: you'll find them on its page.</li>
+    </ul>
   </div>
 
-  <h2>Antes de instalar 💙</h2>
+  <h2><span class="es">Antes de instalar 💙</span><span class="en">Before installing 💙</span></h2>
   <div class="nota">
-    <b>Windows puede avisar</b> («Windows protegió tu PC») porque SharkTools aún no tiene firma digital:
-    pulsa <b>Más información → Ejecutar de todas formas</b>.<br>
-    Es software libre: <a style="color:var(--bioluz)" href="https://github.com/KyoSharkCode/SharkTools">código en GitHub</a>,
-    bajo la licencia GPL 3.0.
+    <div class="es">
+      <b>Windows puede avisar</b> («Windows protegió tu PC») porque SharkTools aún no tiene firma digital:
+      pulsa <b>Más información → Ejecutar de todas formas</b>.<br>
+      <b>Siempre al día:</b> SharkTools busca su propia versión nueva y se actualiza sola.<br>
+      <b>Todo en su sitio:</b> cada app que instales aparece en la carpeta <b>SharkApps</b> del menú Inicio.<br>
+      Es software libre: <a href="https://github.com/KyoSharkCode/SharkTools">código en GitHub</a>, bajo la licencia GPL 3.0.
+    </div>
+    <div class="en">
+      <b>Windows may warn you</b> («Windows protected your PC») because SharkTools is not digitally signed yet:
+      click <b>More info → Run anyway</b>.<br>
+      <b>Always up to date:</b> SharkTools looks for its own new version and updates itself.<br>
+      <b>Everything in its place:</b> every app you install shows up in the <b>SharkApps</b> folder of the Start menu.<br>
+      It is free software: <a href="https://github.com/KyoSharkCode/SharkTools">code on GitHub</a>, under the GPL 3.0 license.
+    </div>
   </div>
 
-  <h2>¿Quién es KyoSumi? 🦈</h2>
+  <h2><span class="es">¿Quién es KyoSumi? 🦈</span><span class="en">Who is KyoSumi? 🦈</span></h2>
   <div class="nota">
-    Soy <b>Kyo Sumi</b>, una tiburoncita VTuber 🦈 que hace directos en Twitch y Kick como <b>KyoSumiVT</b>, además de
-    videos para YouTube y TikTok. Fuera de cámara creo videojuegos y herramientas: casi todas mis apps nacieron de algo
-    que yo misma necesitaba como creadora de contenido y que no encontraba como quería, así que me puse a hacerlas.<br><br>
-    <b>No soy desarrolladora</b>: las ideo, las diseño y las pruebo, y están hechas con inteligencia artificial, con la
-    ayuda de Zoe (Claude, de Anthropic). El código es abierto: puedes revisarlo y, si algo falla, contármelo.
-    ¡Bienvenid@ a la manada! 💙
+    <div class="es">
+      Soy <b>Kyo Sumi</b>, una tiburoncita VTuber 🦈 que hace directos en Twitch y Kick como <b>KyoSumiVT</b>, además de
+      videos para YouTube y TikTok. Fuera de cámara creo videojuegos y herramientas: casi todas mis apps nacieron de algo
+      que yo misma necesitaba como creadora de contenido y que no encontraba como quería, así que me puse a hacerlas.<br><br>
+      <b>No soy desarrolladora</b>: las ideo, las diseño y las pruebo, y están hechas con inteligencia artificial, con la
+      ayuda de Zoe (Claude, de Anthropic). El código es abierto: puedes revisarlo y, si algo falla, contármelo.
+      ¡Bienvenid@ a la manada! 💙
+    </div>
+    <div class="en">
+      I'm <b>Kyo Sumi</b>, a little shark VTuber 🦈 who streams on Twitch and Kick as <b>KyoSumiVT</b>, and makes videos
+      for YouTube and TikTok. Off camera I make video games and tools: almost all my apps were born from something I
+      needed as a content creator and couldn't find the way I wanted, so I set out to make them.<br><br>
+      <b>I'm not a developer</b>: I come up with them, design them and test them, and they are made with artificial
+      intelligence, with the help of Zoe (Claude, by Anthropic). The code is open: you can check it and, if something
+      breaks, tell me. Welcome to the pack! 💙
+    </div>
   </div>
 
   <!-- Se muestra solo si ENLACE_KOFI (en el script de abajo) tiene una dirección. -->
   <section class="apoyo" id="apoyo" hidden>
-    <h2>Apoya SharkTools 💛</h2>
-    <p>SharkTools y sus apps son gratis y siempre lo serán. Si te ayudan, puedes invitarme a un café.</p>
+    <h2><span class="es">Apoya SharkTools 💛</span><span class="en">Support SharkTools 💛</span></h2>
+    <p class="es">SharkTools y sus apps son gratis y siempre lo serán. Si te sirven, puedes apoyarlas en Ko-fi.</p>
+    <p class="en">SharkTools and its apps are free and always will be. If they help you, you can support them on Ko-fi.</p>
     <a class="boton oro" id="botonKofi" href="#" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
-      <span>Apoya SharkTools</span>
+      <span><span class="es">Apoyar en Ko-fi</span><span class="en">Support on Ko-fi</span></span>
     </a>
   </section>
 
   <footer>
-    Hecho con 💙 por <b>@KyoSumiVT</b> · <a href="https://github.com/KyoSharkCode/SharkTools/issues">¿Algo falla? Cuéntanoslo</a><br>
-    <a href="https://github.com/KyoSharkCode/SharkTools/blob/main/LICENSE">Licencia</a> ·
-    <a href="https://github.com/KyoSharkCode/SharkTools/blob/main/MARCA.md">Marca</a>
-    <p class="legal">© 2026 KyoSumiVT. SharkTools es software libre bajo la licencia GPL 3.0.
+    <span class="es">Hecho con 💙 por <b>@KyoSumiVT</b></span><span class="en">Made with 💙 by <b>@KyoSumiVT</b></span>
+    <div class="botones-pie">
+      <a class="boton pequeno" href="https://github.com/KyoSharkCode/SharkTools/issues">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 8v3M12 13.5v.01"/></svg>
+        <span><span class="es">¿Algo falla? Cuéntanoslo</span><span class="en">Something wrong? Tell us</span></span>
+      </a>
+      <a class="boton pequeno lavanda" href="https://github.com/KyoSharkCode/SharkTools/blob/main/licenses/LEEME.md">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6"/></svg>
+        <span><span class="es">Licencias</span><span class="en">Licenses</span></span>
+      </a>
+      <a class="boton pequeno espuma" href="https://github.com/KyoSharkCode/SharkTools/blob/main/MARCA.md">
+        <svg viewBox="0 0 24 24" fill="#0A1030" stroke="none"><path d="M2.75 18.76C7.79 17.56 14.75 12.28 21.23 3.4C18.35 7.96 16.91 13.48 18.83 18.76Z"/></svg>
+        <span><span class="es">Marca</span><span class="en">Brand</span></span>
+      </a>
+    </div>
+    <a href="privacidad.html"><span class="es">Privacidad</span><span class="en">Privacy</span></a> ·
+    <a href="firma.html"><span class="es">Firma del código</span><span class="en">Code signing</span></a>
+    <p class="legal es">© 2026 KyoSumiVT. SharkTools es software libre bajo la licencia GPL 3.0.
       El nombre «SharkTools», el logotipo y el icono no están cubiertos por esa licencia:
       una versión modificada debe llevar otro nombre y otro icono.</p>
+    <p class="legal en">© 2026 KyoSumiVT. SharkTools is free software under the GPL 3.0 license.
+      The «SharkTools» name, logo and icon are not covered by that license: a modified version
+      must carry another name and icon.</p>
   </footer>
 </main>
 
@@ -318,7 +424,22 @@
     $("apoyo").hidden = false;
   }
 
+  // Idioma: el que pida la dirección (?lang=en), si no el del navegador. No se guarda nada.
+  let idioma = new URLSearchParams(location.search).get("lang") ||
+    ((navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en");
+  const t = (es, en) => idioma === "es" ? es : en;
+  function ponerIdioma(nuevo) {
+    idioma = nuevo === "en" ? "en" : "es";
+    document.documentElement.lang = idioma;
+    document.title = "SharkTools · " + t("Descargar", "Download");
+    document.querySelectorAll("[data-idioma]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.idioma === idioma)));
+    pintar();
+  }
+  document.querySelectorAll("[data-idioma]").forEach((b) => b.addEventListener("click", () => ponerIdioma(b.dataset.idioma)));
+
   // La última versión publicada (GitHub Releases): su instalador, su .zip y sus novedades.
+  let release = null;
+  let estado = "buscando"; // buscando | lista | sin-version
   const megas = (bytes) => (bytes / 1048576).toFixed(0) + " MB";
   const textoSeguro = (texto) => texto.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
   // Markdown sencillo de las novedades (títulos, listas, negritas).
@@ -330,39 +451,47 @@
       return l ? l + "<br>" : "";
     }).join("");
   }
+  function desactivar(texto) {
+    $("textoBoton").textContent = texto;
+    $("boton").setAttribute("aria-disabled", "true");
+    $("boton").removeAttribute("href");
+  }
+  // Los textos que dependen de la versión, en el idioma de la página.
+  function pintar() {
+    if (estado === "sin-version") {
+      $("estado").textContent = t("Muy pronto", "Coming soon");
+      $("estado").classList.add("oro");
+      $("version").textContent = t("¡Casi listo!", "Almost ready!");
+      desactivar(t("Muy pronto", "Coming soon"));
+      $("secundario").style.display = "none";
+      return;
+    }
+    if (estado !== "lista") return;
+    const version = release.tag_name.replace(/^v/, "");
+    $("version").textContent = "SharkTools " + version;
+    const instalador = release.assets.find((a) => /-Setup\.exe$/i.test(a.name));
+    const zip = release.assets.find((a) => /\.zip$/i.test(a.name));
+    if (instalador) {
+      $("boton").href = instalador.browser_download_url;
+      $("textoBoton").textContent = t("Descargar para Windows", "Download for Windows");
+      const fecha = new Date(release.published_at).toLocaleDateString(idioma, { day: "numeric", month: "long", year: "numeric" });
+      $("detalle").textContent = t("Windows 10 y 11 (64 bits)", "Windows 10 and 11 (64-bit)") + " · " + megas(instalador.size) + " · " + fecha;
+    } else {
+      // La versión acaba de salir y GitHub aún está preparando el instalador (unos minutos).
+      desactivar(t("Preparando…", "Getting ready…"));
+      $("detalle").textContent = t("El instalador estará listo en unos minutos: vuelve a cargar la página.",
+        "The installer will be ready in a few minutes: reload the page.");
+    }
+    if (zip) $("zip").href = zip.browser_download_url;
+    else $("secundario").style.display = "none";
+    // Las novedades se escriben en español al publicar cada versión.
+    if (release.body) $("novedades").innerHTML = "<h3>" + t("Novedades", "What's new (in Spanish)") + "</h3>" + markdown(release.body);
+  }
   fetch("https://api.github.com/repos/KyoSharkCode/SharkTools/releases/latest")
     .then((r) => r.ok ? r.json() : Promise.reject(r.status))
-    .then((release) => {
-      const version = release.tag_name.replace(/^v/, "");
-      $("version").textContent = "SharkTools " + version;
-      const instalador = release.assets.find((a) => /-Setup\.exe$/i.test(a.name));
-      const zip = release.assets.find((a) => /\.zip$/i.test(a.name));
-      if (instalador) {
-        $("boton").href = instalador.browser_download_url;
-        $("detalle").textContent = "Windows 10 y 11 (64 bits) · " + megas(instalador.size) + " · " +
-          new Date(release.published_at).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
-      }
-      if (!instalador) {
-        // La versión acaba de salir y GitHub aún está preparando el instalador (unos minutos).
-        $("textoBoton").textContent = "Preparando…";
-        $("boton").setAttribute("aria-disabled", "true");
-        $("boton").removeAttribute("href");
-        $("detalle").textContent = "El instalador estará listo en unos minutos: vuelve a cargar la página.";
-      }
-      if (zip) $("zip").href = zip.browser_download_url;
-      else $("secundario").style.display = "none";
-      if (release.body) $("novedades").innerHTML = "<h3>Novedades</h3>" + markdown(release.body);
-    })
-    .catch(() => {
-      // Aún no hay ninguna versión publicada.
-      $("estado").textContent = "MUY PRONTO";
-      $("estado").classList.add("oro");
-      $("version").textContent = "¡Casi listo!";
-      $("textoBoton").textContent = "Muy pronto";
-      $("boton").setAttribute("aria-disabled", "true");
-      $("boton").removeAttribute("href");
-      $("secundario").style.display = "none";
-    });
+    .then((datos) => { release = datos; estado = "lista"; pintar(); })
+    .catch(() => { estado = "sin-version"; pintar(); });
+  ponerIdioma(idioma);
 </script>
 </body>
 </html>

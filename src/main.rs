@@ -14,6 +14,8 @@ fn main() -> eframe::Result {
     let start_hidden = std::env::args().any(|arg| arg == BACKGROUND_ARG);
     // A second copy asks the first to show its window and ends.
     let Some(instance) = shell::single_instance(start_hidden) else { return Ok(()) };
+    // Only the copy that stays moves the folders of older versions.
+    sharktools::settings::move_old_folders();
 
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/sharktools.png"))
         .expect("icono incrustado válido");

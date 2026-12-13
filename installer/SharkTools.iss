@@ -30,6 +30,8 @@ AppPublisherURL=https://kyosharkcode.github.io/SharkTools/
 AppSupportURL=https://github.com/KyoSharkCode/SharkTools/issues
 AppUpdatesURL=https://kyosharkcode.github.io/SharkTools/
 DefaultDirName={autopf}\SharkTools
+; Every Shark app goes into the "SharkApps" folder of the Start menu.
+DefaultGroupName=SharkApps
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
@@ -50,17 +52,32 @@ CloseApplications=force
 RestartApplications=no
 
 [Languages]
+; Spanish and English, like the app. The language dialog starts on the one of Windows; a
+; silent install or update shows no dialog and uses it directly.
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+es.Escritorio=Crear un acceso directo en el escritorio
+en.Escritorio=Create a desktop shortcut
+es.Accesos=Accesos directos:
+en.Accesos=Shortcuts:
+es.Abrir=Abrir SharkTools
+en.Abrir=Open SharkTools
 
 [Tasks]
-Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"; Flags: unchecked
+Name: "escritorio"; Description: "{cm:Escritorio}"; GroupDescription: "{cm:Accesos}"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+[InstallDelete]
+; Versions before 0.1.2 left a loose shortcut in the Start menu: it now lives in SharkApps.
+Type: files; Name: "{autoprograms}\SharkTools.lnk"
+
 [Icons]
 ; AppUserModelID: el mismo identificador con el que SharkTools envía sus notificaciones.
-Name: "{autoprograms}\SharkTools"; Filename: "{app}\SharkTools.exe"; AppUserModelID: "KyoSumiVT.SharkTools"
+Name: "{group}\SharkTools"; Filename: "{app}\SharkTools.exe"; AppUserModelID: "KyoSumiVT.SharkTools"
 Name: "{autodesktop}\SharkTools"; Filename: "{app}\SharkTools.exe"; AppUserModelID: "KyoSumiVT.SharkTools"; Tasks: escritorio
 
 [Registry]
@@ -70,4 +87,4 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\KyoSumiVT.SharkTools"; Flag
 
 [Run]
 ; Sin skipifsilent: tras una actualización silenciosa también se vuelve a abrir.
-Filename: "{app}\SharkTools.exe"; Description: "Abrir SharkTools"; Flags: nowait postinstall
+Filename: "{app}\SharkTools.exe"; Description: "{cm:Abrir}"; Flags: nowait postinstall

@@ -14,7 +14,7 @@ se abren, se actualizan y se desinstalan. Gratuita y de código abierto, escrita
 | --- | --- |
 | [SharkCut](https://github.com/KyoSharkCode/SharkCut) | Editor de video para VODs largos de stream, clips y shorts. |
 | [SharkPaint](https://github.com/KyoSharkCode/SharkPaint) | Dibujo y pintura digital (acceso anticipado). |
-| [SharkViewer](https://github.com/KyoSharkCode/SharkViewer) | Tu capturadora o cámara en pantalla, con el mínimo retraso y sin abrir OBS. |
+| [SharkViewer](https://github.com/KyoSharkCode/SharkViewer) | Tu capturadora o cámara en pantalla, con el mínimo retraso y sin programas extra. |
 | [SharkStream](https://github.com/KyoSharkCode/SharkStream) | Directos y grabación para VTubers (acceso anticipado). |
 | [SharkDown](https://github.com/KyoSharkCode/SharkDown) | Descarga video y audio desde un enlace, sin cuentas ni cookies. |
 
@@ -47,6 +47,8 @@ Windows 10 u 11 de 64 bits. Descarga `SharkTools-X.Y.Z-Setup.exe` y ejecútalo; 
 permisos de administrador. Si Windows avisa («Windows protegió tu PC»), pulsa
 **Más información → Ejecutar de todas formas**: aún no tiene firma digital.
 
+SharkTools y las apps que instala aparecen en la carpeta **SharkApps** del menú Inicio.
+
 ## ¿Quién es KyoSumi?
 
 Soy Kyo Sumi, una tiburoncita VTuber 🦈 que hace directos en Twitch y Kick como KyoSumiVT,
@@ -74,6 +76,11 @@ SharkTools y sus aplicaciones son gratis. Si te sirven, puedes apoyar su desarro
 No recoge datos: no hay cuentas, publicidad ni telemetría. Solo se conecta a GitHub para
 leer el catálogo, buscar versiones y descargar instaladores, y a Hugging Face solo si
 pides el motor de subtítulos de SharkCut (el mismo archivo que descargaría SharkCut).
+Sus ajustes se guardan en `%APPDATA%\KyoSumiVT\SharkTools`. Todos los detalles, en la
+[política de privacidad](PRIVACIDAD.md).
+
+¿Has encontrado un error o tienes una idea? Mira cómo contarlo en
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Añadir una aplicación
 
@@ -143,10 +150,12 @@ cargo run
 
 1. Sube la versión en `Cargo.toml` y escribe `docs/novedades/X.Y.Z.md`.
 2. Crea la etiqueta `vX.Y.Z`. La integración continua compila, crea el instalador y
-   publica la versión en GitHub Releases.
+   publica la versión en GitHub Releases, con las licencias de los componentes en
+   `licenses/` (`cargo about`).
 
 ## Licencia
 
 SharkTools es software libre bajo la licencia GPL 3.0 (ver [LICENSE](LICENSE)). El nombre
 «SharkTools», el logotipo y el icono **no** están cubiertos por la GPL: ver
-[MARCA.md](MARCA.md).
+[MARCA.md](MARCA.md). Las licencias de los componentes de terceros están en
+[`licenses/`](licenses/LEEME.md).
