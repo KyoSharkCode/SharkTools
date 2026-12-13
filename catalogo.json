@@ -5,7 +5,7 @@
       "id": "sharkcut",
       "nombre": "SharkCut",
       "lema": "Editor de video para VODs y shorts",
-      "descripcion": "Edita VODs largos de stream y saca de ellos clips y shorts: subtítulos automáticos, transiciones con sonido, keyframes y exportación por la GPU.",
+      "descripcion": "Edita VODs largos de stream y saca de ellos clips y shorts: subtítulos automáticos, transiciones con sonido, keyframes, velocidad de los clips y exportación por la GPU.",
       "repo": "SharkCut",
       "id_instalador": "{8C1F3A52-6B7E-4E44-9B1E-5A2C7D3F9E10}",
       "ejecutable": "bin\\SharkCut.exe",
@@ -50,7 +50,7 @@
         "Video"
       ],
       "lema_en": "Video editor for VODs and shorts",
-      "descripcion_en": "Edit long stream VODs and cut clips and shorts out of them: automatic subtitles, transitions with sound, keyframes and GPU export."
+      "descripcion_en": "Edit long stream VODs and cut clips and shorts out of them: automatic subtitles, transitions with sound, keyframes, clip speed and GPU export."
     },
     {
       "id": "sharkpaint",
